@@ -2,6 +2,7 @@
 //
 //   mylo-ide [script...]
 
+#include "config_dir.hpp"
 #include "ide_app.hpp"
 #include "ide_style.h"
 #include "imgui.h"
@@ -13,8 +14,6 @@ extern "C" {
 #include "version.h"
 }
 
-#include <cstdlib>
-#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <string>
@@ -36,21 +35,6 @@ void printUsage() {
               << "                        Run IDE commands from FILE, one per line (for tests)\n\n"
               << "The IDE runs scripts with the mylo executable beside it (or on PATH), which can be\n"
               << "changed in File > Settings.\n";
-}
-
-// Where settings and the window layout are kept. MYLO_IDE_CONFIG overrides it, for tests.
-std::string configDirectory() {
-    namespace fs = std::filesystem;
-    if (const char* custom = std::getenv("MYLO_IDE_CONFIG"); custom && *custom) return custom;
-#ifdef _WIN32
-    if (const char* appData = std::getenv("APPDATA")) return (fs::path(appData) / "MyloIDE").string();
-#elif defined(__APPLE__)
-    if (const char* home = std::getenv("HOME")) return (fs::path(home) / "Library" / "Application Support" / "MyloIDE").string();
-#else
-    if (const char* xdg = std::getenv("XDG_CONFIG_HOME"); xdg && *xdg) return (fs::path(xdg) / "mylo-ide").string();
-    if (const char* home = std::getenv("HOME")) return (fs::path(home) / ".config" / "mylo-ide").string();
-#endif
-    return ".mylo-ide";
 }
 
 } // namespace
@@ -113,7 +97,7 @@ int main(int argc, char** argv) {
 
     bool automationFailed = false;
     {
-        IdeApp app(configDirectory());
+        IdeApp app(configDirectory("MyloIDE", "mylo-ide", "MYLO_IDE_CONFIG"));
         io.IniFilename = app.layoutPath();   // remembers where panels are docked
 
         for (const auto& path : paths) app.openDocument(path);

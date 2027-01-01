@@ -3,11 +3,13 @@
 //   myloedit [script...]
 
 #include "TextEditor.h"
+#include "config_dir.hpp"
 #include "ide_style.h"
 #include "imgui.h"
 #include "imgui_impl_raylib.hpp"
 #include "mylo_lsp.hpp"
 #include "raylib.h"
+#include "ui_scale.hpp"
 
 extern "C" {
 #include "utils.h"
@@ -16,6 +18,7 @@ extern "C" {
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -72,6 +75,11 @@ struct Document {
 
 class MyloEditApp {
 public:
+    explicit MyloEditApp(const std::string& configDir) : m_configDir(configDir) {
+        loadSettings();
+        m_scaler.apply(m_uiScale, m_textSize);
+    }
+
     void openDocument(const std::string& rawPath) {
         std::error_code ec;
         std::string path = fs::absolute(rawPath, ec).lexically_normal().string();
@@ -114,6 +122,8 @@ public:
     }
 
     void update() {
+        m_scaler.apply(m_uiScale, m_textSize);
+
         const ImGuiViewport* viewport = ImGui::GetMainViewport();
         ImGui::SetNextWindowPos(viewport->Pos);
         ImGui::SetNextWindowSize(viewport->Size);
@@ -137,8 +147,37 @@ public:
         updateWindowTitle();
     }
 
+    // Writes nothing until a setting is changed from what was loaded.
+    void saveSettings() {
+        if (m_uiScale == m_savedUiScale && m_textSize == m_savedTextSize) return;
+        std::error_code ec;
+        fs::create_directories(m_configDir, ec);
+        std::ofstream out(settingsPath(), std::ios::trunc);
+        out << "font_size=" << m_textSize << "\n";
+        out << "ui_scale=" << m_uiScale << "\n";
+        m_savedUiScale = m_uiScale;
+        m_savedTextSize = m_textSize;
+    }
+
 private:
     enum class PathAction { None, Open, SaveAs };
+
+    fs::path settingsPath() const { return fs::path(m_configDir) / "settings.ini"; }
+
+    void loadSettings() {
+        std::ifstream in(settingsPath());
+        std::string line;
+        while (std::getline(in, line)) {
+            size_t eq = line.find('=');
+            if (eq == std::string::npos) continue;
+            std::string key = line.substr(0, eq);
+            float value = (float)std::atof(line.c_str() + eq + 1);
+            if (key == "font_size") m_textSize = clampTextSize(value);
+            else if (key == "ui_scale") m_uiScale = clampUiScale(value);
+        }
+        m_savedUiScale = m_uiScale;
+        m_savedTextSize = m_textSize;
+    }
 
     Document& addDocument(const std::string& path) {
         auto doc = std::make_unique<Document>();
@@ -247,6 +286,19 @@ private:
             if (ImGui::MenuItem("Exit")) requestQuit();
             ImGui::EndMenu();
         }
+        if (ImGui::BeginMenu("View")) {
+            if (ImGui::MenuItem("Larger Text", "Ctrl+=")) m_textSize = clampTextSize(m_textSize + 1.0f);
+            if (ImGui::MenuItem("Smaller Text", "Ctrl+-")) m_textSize = clampTextSize(m_textSize - 1.0f);
+            if (ImGui::MenuItem("Reset Text Size")) m_textSize = kDefaultTextSize;
+            ImGui::Separator();
+            if (ImGui::BeginMenu("Interface Scale")) {
+                for (float scale : kUiScales) {
+                    if (ImGui::MenuItem(uiScaleLabel(scale).c_str(), nullptr, m_uiScale == scale)) m_uiScale = scale;
+                }
+                ImGui::EndMenu();
+            }
+            ImGui::EndMenu();
+        }
         ImGui::EndMenuBar();
     }
 
@@ -264,6 +316,7 @@ private:
             else save(*doc);
         }
         else if (doc && ImGui::IsKeyPressed(ImGuiKey_W, false)) requestClose(doc->id);
+        else m_textSize = clampTextSize(m_textSize + textSizeShortcut());
     }
 
     void renderTabs() {
@@ -336,7 +389,7 @@ private:
             ImGui::SetKeyboardFocusHere();
             m_focusPathInput = false;
         }
-        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 36.0f);
+        ImGui::SetNextItemWidth(std::min(ImGui::GetFontSize() * 36.0f, ImGui::GetMainViewport()->Size.x * 0.9f));
         bool confirmed = ImGui::InputText("##Path", m_pathBuffer, sizeof(m_pathBuffer), ImGuiInputTextFlags_EnterReturnsTrue);
         confirmed |= ImGui::Button(m_pathAction == PathAction::Open ? "Open" : "Save");
         ImGui::SameLine();
@@ -440,6 +493,13 @@ private:
     bool m_focusPathInput = false;
     char m_pathBuffer[1024] = {};
 
+    std::string m_configDir;
+    UiScaler m_scaler;
+    float m_uiScale = 0.0f;   // 1 is 100%; 0 follows the display's scale
+    float m_textSize = kDefaultTextSize;
+    float m_savedUiScale = 0.0f;
+    float m_savedTextSize = kDefaultTextSize;
+
     std::string m_status;
     std::string m_windowTitle;
 };
@@ -488,7 +548,7 @@ int main(int argc, char** argv) {
     std::snprintf(mylo_exe_dir, sizeof(mylo_exe_dir), "%s", fs::path(GetApplicationDirectory()).parent_path().string().c_str());
 
     {
-        MyloEditApp app;
+        MyloEditApp app(configDirectory("MyloEdit", "myloedit", "MYLOEDIT_CONFIG"));
         for (const auto& path : paths) app.openDocument(path);
         if (app.isEmpty()) app.newDocument();
 
@@ -513,6 +573,7 @@ int main(int argc, char** argv) {
             ImGui_ImplRaylib_RenderDrawData(ImGui::GetDrawData());
             EndDrawing();
         }
+        app.saveSettings();
     }
 
     ImGui_ImplRaylib_Shutdown();

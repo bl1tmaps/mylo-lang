@@ -117,6 +117,7 @@ debugger. It's built along with the modules (`-DMODULES=ON`).
 ```
 
 Files that don't exist yet are created when saved, and files dropped onto the window open in new tabs.
+The text size and interface scale are in the **View** menu.
 
 ## VM settings (mylovm.conf)
 

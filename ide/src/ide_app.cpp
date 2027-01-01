@@ -13,6 +13,7 @@ extern "C" {
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -163,6 +164,7 @@ IdeApp::IdeApp(std::string configDir) : m_configDir(std::move(configDir)) {
     mylo_vm_options_defaults(&m_vmOptions);
     m_vmOptionsSaved = m_vmOptions;
     loadSettings();
+    m_scaler.apply(m_settings.uiScale, m_settings.fontSize);
 
     // The completions look for modules beside mylo, as the compiler does.
     std::string myloDir = parentDir(myloExecutable());
@@ -187,13 +189,16 @@ IdeApp::~IdeApp() {
 
 void IdeApp::loadSettings() {
     std::ifstream in(m_settingsPath);
+    // Settings from before there was a scale keep their size, as the text may have been enlarged to suit.
+    if (in.is_open()) m_settings.uiScale = 1.0f;
     std::string line;
     while (std::getline(in, line)) {
         size_t eq = line.find('=');
         if (eq == std::string::npos) continue;
         std::string key = line.substr(0, eq), value = line.substr(eq + 1);
         if (key == "mylo") m_settings.myloPath = value;
-        else if (key == "font_size") m_settings.fontSize = std::clamp((float)std::atof(value.c_str()), 10.0f, 40.0f);
+        else if (key == "font_size") m_settings.fontSize = clampTextSize((float)std::atof(value.c_str()));
+        else if (key == "ui_scale") m_settings.uiScale = clampUiScale((float)std::atof(value.c_str()));
         else if (key == "save_before_run") m_settings.saveBeforeRun = value == "1";
         else if (key == "recent") m_settings.recentFiles.push_back(value);
         else if (key == "breakpoint") {
@@ -211,6 +216,7 @@ void IdeApp::saveSettings() {
     std::ofstream out(m_settingsPath, std::ios::trunc);
     out << "mylo=" << m_settings.myloPath << "\n";
     out << "font_size=" << m_settings.fontSize << "\n";
+    out << "ui_scale=" << m_settings.uiScale << "\n";
     out << "save_before_run=" << (m_settings.saveBeforeRun ? 1 : 0) << "\n";
     for (const auto& r : m_settings.recentFiles) out << "recent=" << r << "\n";
     for (const auto& entry : m_settings.breakpoints) {
@@ -535,7 +541,7 @@ void IdeApp::update() {
         m_status = m_session.isDebugging() ? "Running" : m_status;
     }
 
-    ImGui::GetStyle().FontSizeBase = m_settings.fontSize;
+    m_scaler.apply(m_settings.uiScale, m_settings.fontSize);
 
     renderMenuBar();
     renderToolbar();
@@ -720,8 +726,8 @@ void IdeApp::renderMenuBar() {
         }
         ImGui::Separator();
         if (ImGui::MenuItem("Reset Layout")) m_layoutBuilt = false, ImGui::DockBuilderRemoveNode(ImGui::GetID("MainDock"));
-        if (ImGui::MenuItem("Larger Text", "Ctrl+=")) m_settings.fontSize = std::min(40.0f, m_settings.fontSize + 1.0f);
-        if (ImGui::MenuItem("Smaller Text", "Ctrl+-")) m_settings.fontSize = std::max(10.0f, m_settings.fontSize - 1.0f);
+        if (ImGui::MenuItem("Larger Text", "Ctrl+=")) m_settings.fontSize = clampTextSize(m_settings.fontSize + 1.0f);
+        if (ImGui::MenuItem("Smaller Text", "Ctrl+-")) m_settings.fontSize = clampTextSize(m_settings.fontSize - 1.0f);
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu("Help")) {
@@ -791,7 +797,7 @@ void IdeApp::renderStatusBar() {
     ImGuiViewport* viewport = ImGui::GetMainViewport();
     float height = ImGui::GetFrameHeight();
     ImGuiWindowFlags flags = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings;
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(ImGui::GetStyle().WindowPadding.x, 2.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(ImGui::GetStyle().WindowPadding.x, 2.0f * m_scaler.scale()));
     if (ImGui::BeginViewportSideBar("##StatusBar", viewport, ImGuiDir_Down, height, flags)) {
         IdeDocument* doc = activeDocument();
         if (doc) {
@@ -844,8 +850,7 @@ void IdeApp::handleShortcuts() {
         else save(*doc);
     }
     else if (doc && ImGui::IsKeyPressed(ImGuiKey_W, false)) requestClose(doc->id);
-    else if (ImGui::IsKeyPressed(ImGuiKey_Equal, false)) m_settings.fontSize = std::min(40.0f, m_settings.fontSize + 1.0f);
-    else if (ImGui::IsKeyPressed(ImGuiKey_Minus, false)) m_settings.fontSize = std::max(10.0f, m_settings.fontSize - 1.0f);
+    else m_settings.fontSize = clampTextSize(m_settings.fontSize + textSizeShortcut());
 }
 
 // ---------------------------------------------------------------------------
@@ -857,7 +862,7 @@ void IdeApp::renderEditorPanel() {
         ImGui::SetNextWindowFocus();
         m_focusEditor = false;
     }
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(4.0f, 4.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(4.0f * m_scaler.scale(), 4.0f * m_scaler.scale()));
     bool visible = ImGui::Begin("Editor", nullptr, ImGuiWindowFlags_NoCollapse);
     ImGui::PopStyleVar();
     if (!visible) {
@@ -958,7 +963,7 @@ void IdeApp::renderConsolePanel() {
     float inputHeight = ImGui::GetFrameHeightWithSpacing();
     ImGui::BeginChild("##ConsoleText", ImVec2(0, -inputHeight), ImGuiChildFlags_Borders, ImGuiWindowFlags_HorizontalScrollbar);
     ImFont* mono = ImGui_ImplRaylib_GetMonoFont();
-    ImGui::PushFont(mono, mono ? mono->LegacySize : 0.0f);   // the same size as the editor
+    ImGui::PushFont(mono, ImGui_ImplRaylib_GetMonoFontSize());   // the same size as the editor
     const auto& lines = m_session.console();
     ImGuiListClipper clipper;
     clipper.Begin((int)lines.size());
@@ -1870,14 +1875,29 @@ void IdeApp::renderSettingsPopup() {
         std::snprintf(m_settingsMyloPath, sizeof(m_settingsMyloPath), "%s", m_settings.myloPath.c_str());
         m_openSettingsPopup = false;
     }
+    // Kept in the middle, as changing the scale resizes it.
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
     if (!ImGui::BeginPopupModal("Settings", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
     ImGui::TextUnformatted("mylo executable");
-    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 30.0f);
+    ImGui::SetNextItemWidth(std::min(ImGui::GetFontSize() * 30.0f, ImGui::GetMainViewport()->Size.x * 0.9f));
     ImGui::InputTextWithHint("##mylo", myloExecutable().c_str(), m_settingsMyloPath, sizeof(m_settingsMyloPath));
     ImGui::TextDisabled("Leave empty to use the mylo beside the IDE, or the one on PATH.");
     ImGui::Spacing();
-    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 10.0f);
-    ImGui::SliderFloat("Text size", &m_settings.fontSize, 10.0f, 40.0f, "%.0f");
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 12.0f);
+    if (ImGui::BeginCombo("Interface scale", uiScaleLabel(m_settings.uiScale).c_str(), ImGuiComboFlags_HeightLargest)) {
+        for (float scale : kUiScales) {
+            bool selected = m_settings.uiScale == scale;
+            if (ImGui::Selectable(uiScaleLabel(scale).c_str(), selected)) m_settings.uiScale = scale;
+            if (selected) ImGui::SetItemDefaultFocus();
+        }
+        ImGui::EndCombo();
+    }
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Resizes everything, including text. Automatic follows the display's scale.");
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 12.0f);
+    // Applied once the slider is let go, as a new size moves the slider from under the mouse.
+    ImGui::SliderFloat("Text size", &m_settingsFontSize, kMinTextSize, kMaxTextSize, "%.0f", ImGuiSliderFlags_AlwaysClamp);
+    if (ImGui::IsItemDeactivatedAfterEdit()) m_settings.fontSize = clampTextSize(std::round(m_settingsFontSize));
+    else if (!ImGui::IsItemActive()) m_settingsFontSize = m_settings.fontSize;
     ImGui::Checkbox("Save all scripts before running", &m_settings.saveBeforeRun);
     ImGui::Spacing();
     if (ImGui::Button("OK")) {

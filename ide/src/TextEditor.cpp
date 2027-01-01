@@ -1234,8 +1234,7 @@ void TextEditor::Render(const char* aTitle, const ImVec2& aSize, bool aBorder)
 	mCursorPositionChanged = false;
 
 	ImFont* monoFont = ImGui_ImplRaylib_GetMonoFont();
-	monoFont->Scale = 2.;
-	if (monoFont) ImGui::PushFont(monoFont);
+	if (monoFont) ImGui::PushFont(monoFont, ImGui_ImplRaylib_GetMonoFontSize());
 
 	ImGui::PushStyleColor(ImGuiCol_ChildBg, ImGui::ColorConvertU32ToFloat4(mPalette[(int)PaletteIndex::Background]));
 	ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0.0f, 0.0f));
@@ -3558,7 +3557,9 @@ void TextEditor::RenderAutocomplete()
 	const float listWidth = std::min(ImGui::GetFontSize() * 28.0f, dispSize.x * 0.6f);
 	ImVec2 popupPos(mCursorRenderPos.x, mCursorRenderPos.y + 4.0f);
 	if (popupPos.x + listWidth > dispSize.x) popupPos.x = dispSize.x - listWidth - 5.0f;
-	if (popupPos.y + 200.0f > dispSize.y) popupPos.y = mCursorRenderPos.y - mCharAdvance.y - 200.0f;
+	// Up to eight rows, with the padding and spacing set below.
+	const float listHeight = std::min((int)mSuggestions.size(), 8) * (ImGui::GetTextLineHeight() + 3.0f) + 12.0f;
+	if (popupPos.y + listHeight > dispSize.y) popupPos.y = mCursorRenderPos.y - mCharAdvance.y - listHeight;
 	if (popupPos.x < 10.0f) popupPos.x = 10.0f;
 	if (popupPos.y < 10.0f) popupPos.y = 10.0f;
 

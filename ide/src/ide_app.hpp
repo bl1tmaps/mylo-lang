@@ -5,6 +5,7 @@
 
 #include "TextEditor.h"
 #include "debug_session.hpp"
+#include "ui_scale.hpp"
 
 extern "C" {
 #include "vm_options.h"
@@ -31,7 +32,8 @@ struct IdeDocument {
 
 struct IdeSettings {
     std::string myloPath;            // empty: the mylo beside the IDE, then PATH
-    float fontSize = 18.0f;
+    float fontSize = kDefaultTextSize;          // at 100% interface scale
+    float uiScale = 0.0f;            // 1 is 100%; 0 follows the display's scale
     bool saveBeforeRun = true;
     std::vector<std::string> recentFiles;
     std::map<std::string, std::set<int>> breakpoints;
@@ -132,6 +134,7 @@ private:
     std::string m_layoutPath;
     std::string m_settingsPath;
     IdeSettings m_settings;
+    UiScaler m_scaler;
 
     std::vector<std::unique_ptr<IdeDocument>> m_documents;
     int m_nextDocumentId = 1;
@@ -156,6 +159,7 @@ private:
     bool m_openSettingsPopup = false;
     bool m_openAboutPopup = false;
     char m_settingsMyloPath[1024] = {};
+    float m_settingsFontSize = kDefaultTextSize;
 
     DebugSession m_session;
     std::string m_runScript;           // the script the last run started with

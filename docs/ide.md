@@ -47,6 +47,10 @@ Panels can be dragged and docked anywhere; **View > Reset Layout** puts them bac
 | F10 / F11 / Shift+F11 | Step over / into / out |
 | Ctrl+= / Ctrl+- | Larger or smaller text |
 
+If everything is too small on a high-resolution screen, set **Interface scale** in
+**File > Settings**. It resizes the whole interface, and **Automatic** follows the display's scale.
+Text size, for menus and code alike, is applied on top of it.
+
 Scripts are saved before they run (switch this off in Settings). A runtime error stops the
 debugger on the failing line, so you can look at the variables and stack before the program ends.
 
