@@ -821,21 +821,18 @@ void std_list(VM *vm) {
   vm_push(vm, ptr, T_OBJ);
 }
 
+// remove(from, key): changes the array or map it's given, and returns it too.
 void std_remove(VM *vm) {
   double key_val = vm_pop(vm);
   int key_type = vm->stack_types[vm->sp + 1];
   double obj_val = vm_pop(vm);
 
-  if (vm->stack_types[vm->sp + 1] != T_OBJ) {
-    printf("Runtime Error: remove() expects an object\n");
-    exit(1);
-  }
-
-  double *base = vm_resolve_ptr(vm, obj_val);
+  double *base = vm->stack_types[vm->sp + 1] == T_OBJ ? vm_resolve_ptr(vm, obj_val) : NULL;
+  int type = base ? (int)base[HEAP_OFFSET_TYPE] : 0;
+  if (!is_any_array_type(type) && type != TYPE_MAP) RUNTIME_ERROR("remove() expects an array or a map");
   int *types = vm_resolve_type(vm, obj_val);
-  int type = (int)base[HEAP_OFFSET_TYPE];
 
-  if (type == TYPE_ARRAY) {
+  if (is_any_array_type(type)) {
     int index = (int)key_val;
     int len = (int)base[HEAP_OFFSET_LEN];
 
@@ -843,9 +840,16 @@ void std_remove(VM *vm) {
       index += len;
 
     if (index >= 0 && index < len) {
-      for (int i = index; i < len - 1; i++) {
-        base[HEAP_HEADER_ARRAY + i] = base[HEAP_HEADER_ARRAY + i + 1];
-        types[HEAP_HEADER_ARRAY + i] = types[HEAP_HEADER_ARRAY + i + 1];
+      int after = len - 1 - index;
+      if (type == TYPE_ARRAY) {
+        double *item = &base[HEAP_HEADER_ARRAY + index];
+        int *item_type = &types[HEAP_HEADER_ARRAY + index];
+        memmove(item, item + 1, after * sizeof(double));
+        memmove(item_type, item_type + 1, after * sizeof(int));
+      } else {
+        int size = get_type_size(type);
+        char *item = (char *)&base[HEAP_HEADER_ARRAY] + index * size;
+        memmove(item, item + size, (size_t)after * size);
       }
       base[HEAP_OFFSET_LEN] = (double)(len - 1);
     }
@@ -877,6 +881,7 @@ void std_remove(VM *vm) {
   vm_push(vm, obj_val, T_OBJ);
 }
 
+// add(items, position, value) -> a new array of the same type.
 void std_add(VM *vm) {
   double val = vm_pop(vm);
   int val_type = vm->stack_types[vm->sp + 1];
@@ -886,13 +891,9 @@ void std_add(VM *vm) {
 
   double arr_val = vm_pop(vm);
 
-  double *base = vm_resolve_ptr(vm, arr_val);
-  int *types = vm_resolve_type(vm, arr_val);
-
-  if (vm->stack_types[vm->sp + 1] != T_OBJ || (int)base[0] != TYPE_ARRAY) {
-    printf("Runtime Error: add() expects an array\n");
-    exit(1);
-  }
+  double *base = vm->stack_types[vm->sp + 1] == T_OBJ ? vm_resolve_ptr(vm, arr_val) : NULL;
+  int type = base ? (int)base[HEAP_OFFSET_TYPE] : 0;
+  if (!is_any_array_type(type)) RUNTIME_ERROR("add() expects an array");
 
   int len = (int)base[HEAP_OFFSET_LEN];
 
@@ -903,28 +904,33 @@ void std_add(VM *vm) {
   if (idx > len)
     idx = len;
 
-  double new_ptr = heap_alloc(vm, len + 1 + HEAP_HEADER_ARRAY);
+  int slots = len + 1;
+  if (type != TYPE_ARRAY) {
+    if (val_type == T_ENUM) val = (double)((unsigned long long)val & 0xFFFF);
+    else if (val_type != T_NUM) RUNTIME_ERROR("add(): this array only holds numbers");
+    slots = ((len + 1) * get_type_size(type) + 7) / 8;
+  }
+
+  double new_ptr = heap_alloc(vm, slots + HEAP_HEADER_ARRAY);
   double *new_base = vm_resolve_ptr(vm, new_ptr);
   int *new_types = vm_resolve_type(vm, new_ptr);
+  // The allocation can move the arena, so look the array up after it.
+  base = vm_resolve_ptr(vm, arr_val);
+  int *types = vm_resolve_type(vm, arr_val);
 
-  new_base[HEAP_OFFSET_TYPE] = TYPE_ARRAY;
+  new_base[HEAP_OFFSET_TYPE] = (double)type;
   new_base[HEAP_OFFSET_LEN] = (double)(len + 1);
 
-  int src_base_idx = HEAP_HEADER_ARRAY;
-  int dst_base_idx = HEAP_HEADER_ARRAY;
-
-  for (int i = 0; i < idx; i++) {
-    new_base[dst_base_idx + i] = base[src_base_idx + i];
-    new_types[dst_base_idx + i] = types[src_base_idx + i];
+  if (type == TYPE_ARRAY) {
+    memcpy(new_types + HEAP_HEADER_ARRAY, types + HEAP_HEADER_ARRAY, idx * sizeof(int));
+    memcpy(new_types + HEAP_HEADER_ARRAY + idx + 1, types + HEAP_HEADER_ARRAY + idx, (len - idx) * sizeof(int));
   }
-
-  new_base[dst_base_idx + idx] = val;
-  new_types[dst_base_idx + idx] = val_type;
-
-  for (int i = idx; i < len; i++) {
-    new_base[dst_base_idx + i + 1] = base[src_base_idx + i];
-    new_types[dst_base_idx + i + 1] = types[src_base_idx + i];
-  }
+  size_t size = get_type_size(type);
+  char *from = (char *)&base[HEAP_HEADER_ARRAY];
+  char *to = (char *)&new_base[HEAP_HEADER_ARRAY];
+  memcpy(to, from, idx * size);
+  memcpy(to + (idx + 1) * size, from + idx * size, (len - idx) * size);
+  set_array_element(new_base, new_types, type, idx, val, val_type);
 
   vm_push(vm, new_ptr, T_OBJ);
 }

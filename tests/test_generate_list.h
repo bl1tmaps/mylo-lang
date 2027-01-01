@@ -2099,6 +2099,36 @@ inline TestOutput test_short_circuit() {
     });
 }
 
+inline TestOutput test_add_remove_typed() {
+    std::vector<TestOutput> results;
+    for (const char* type : {"i8", "i16", "i32", "i64", "u16", "u32", "u64", "f32", "f64"}) {
+        std::string t = type;
+        // Long enough to need another slot, and add() leaves the original alone.
+        results.push_back(run_source_test(
+            "a: " + t + "[] = [1, 2, 3, 4, 5, 6, 7, 8]\nb: " + t + "[] = add(a, 2, 99)\nprint(b)\n"
+            "print(add(a, 100, 9))\nprint(add(a, -1, 9))\nprint(a)\n"
+            // remove() changes the array it's given, and returns it.
+            "remove(a, 0)\na = remove(a, -1)\nremove(a, 50)\nprint(a)\nprint(len(a))\nprint(a + b == a)\n",
+            "[1, 2, 99, 3, 4, 5, 6, 7, 8]\n[1, 2, 3, 4, 5, 6, 7, 8, 9]\n[1, 2, 3, 4, 5, 6, 7, 9, 8]\n[1, 2, 3, 4, 5, 6, 7, 8]\n"
+            "[2, 3, 4, 5, 6, 7]\n6\n0\n"));
+    }
+    results.push_back(run_source_test("b: u8[] = add(b\"ac\", 1, 98)\nprint(b)\nremove(b, 0)\nprint(b)\n", "b\"abc\"\nb\"bc\"\n"));
+    results.push_back(run_source_test("b: bool[] = [true, false]\nb = add(b, 0, false)\nremove(b, 1)\nprint(b)\n", "[false, false]\n"));
+    results.push_back(run_source_test("a: i32[] = []\na = add(a, 0, 1)\nremove(a, 0)\nremove(a, 0)\nprint(a)\n", "[]\n"));
+    results.push_back(run_source_test("a: array = [1, \"x\", 3]\nremove(a, 0)\na = add(a, 1, \"y\")\nprint(a)\n", "[\"x\", \"y\", 3]\n"));
+    return all_of(results);
+}
+
+inline TestOutput test_add_remove_errors() {
+    return all_of({
+        run_runtime_error_test("a: i32[] = [1]\na = add(a, 0, \"x\")\n", "only holds numbers"),
+        run_runtime_error_test("m: map = {}\nadd(m, 0, 1)\n", "add() expects an array"),
+        run_runtime_error_test("add(5, 0, 1)\n", "add() expects an array"),
+        run_runtime_error_test("remove(5, 0)\n", "remove() expects an array or a map"),
+        run_runtime_error_test("struct P { x: i32 }\np: P = {x=1}\nremove(p, 0)\n", "remove() expects an array or a map"),
+    });
+}
+
 inline void test_generate_list() {
     ADD_TEST("Test Test", test_test);
     ADD_TEST("Test Print", test_hello_world);
@@ -2234,5 +2264,7 @@ inline void test_generate_list() {
     ADD_TEST("Test Copy", test_copy);
     ADD_TEST("Test Copy Is Deep", test_copy_is_deep);
     ADD_TEST("Test Short Circuit", test_short_circuit);
+    ADD_TEST("Test Add And Remove Typed", test_add_remove_typed);
+    ADD_TEST("Test Add And Remove Errors", test_add_remove_errors);
 }
 #endif //MYLO_TEST_GENERATE_LIST_H
