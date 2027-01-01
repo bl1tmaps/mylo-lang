@@ -114,12 +114,15 @@ map</code></pre>
 </article>
 <article>
 <h3 id="copy"><a href="#copy"><code>copy(value)</code></a></h3>
-<p>Meant to copy an array, map or struct, but <a href="language.html#copy">returns the same one</a> today. To copy an array, use a slice.</p>
-<pre class="mylo"><code>a: i32[] = [1, 2]
-b: i32[] = a[0:-1]
-b[0] = 9
-print(a)</code></pre>
-<pre class="out"><code>[1, 2]</code></pre>
+<p>A new array, map or struct. Everything inside is copied too, so changing one never changes the other.</p>
+<pre class="mylo"><code>a: array = [[1, 2], [3]]
+b: array = copy(a)
+b[0][0] = 9
+print(a)
+print(b)</code></pre>
+<pre class="out"><code>[[1, 2], [3]]
+[[9, 2], [3]]</code></pre>
+<p class="note">In 0.4.1 and older, it returns the same one. A slice copies an array there: <code>a[0:-1]</code>.</p>
 </article>
 <article>
 <h3 id="monitor"><a href="#monitor"><code>monitor()</code></a></h3>
@@ -354,24 +357,26 @@ print(all([0, 1]))</code></pre>
 </article>
 <article>
 <h3 id="remove"><a href="#remove"><code>remove(from, key)</code></a></h3>
-<p>Takes a key out of a map, or a position out of an <code>array</code>. It does nothing to typed arrays such as <code>i32[]</code>, so join two slices instead.</p>
+<p>Takes a key out of a map, or a position out of an array. It changes the one you give it.</p>
 <pre class="mylo"><code>ages: map = {"Mylo" = 3, "Rex" = 5}
 remove(ages, "Rex")
 print(ages)
 
 n: i32[] = [10, 20, 30]
-n = n[0:0] + n[2:2]
+remove(n, 1)
 print(n)</code></pre>
 <pre class="out"><code>{Mylo: 3}
 [10, 30]</code></pre>
+<p class="note">In 0.4.1 and older, it does nothing to typed arrays such as <code>i32[]</code>.</p>
 </article>
 <article>
 <h3 id="add"><a href="#add"><code>add(items: array, position: i32, value) -&gt; array</code></a></h3>
-<p>A new array with a value put in. It only takes an <code>array</code>. For typed arrays, join slices.</p>
+<p>A new array with a value put in. The one you give it doesn't change.</p>
 <pre class="mylo"><code>letters: array = ["a", "c"]
 letters = add(letters, 1, "b")
 print(letters)</code></pre>
 <pre class="out"><code>["a", "b", "c"]</code></pre>
+<p class="note">In 0.4.1 and older, typed arrays such as <code>i32[]</code> give an error.</p>
 </article>
 </section>
 <section>
@@ -548,7 +553,8 @@ print(bus_get("total"))</code></pre>
 <p>Mylo can serve a page and draw on it as your program runs. For a window instead, use <a href="pixel-window.html">PixelWindow</a>.</p>
 <article>
 <h3 id="web_init"><a href="#web_init"><code>web_init()</code></a></h3>
-<p>Serves <code>http://localhost:8080</code>, and waits for a browser to open it.</p>
+<p>Serves <code>http://localhost:8080</code>, and waits for a browser to open it. Only your own computer can connect.</p>
+<p class="note">In 0.4.1 and older, others on your network can connect too.</p>
 </article>
 <article>
 <h3 id="web_status"><a href="#web_status"><code>web_status(wait: bool) -&gt; bool</code></a></h3>

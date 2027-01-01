@@ -171,6 +171,17 @@ Mylo is strictly and statically typed. It uses **Type Annotations** to guarantee
 
 > **Note:** The `num` type has been completely removed in favor of explicit signed, unsigned, and floating point numeric types.
 
+#### Changing a Value
+
+`+=`, `-=`, `*=`, `/=` and `%=` change a variable, array item, map value or struct field. `++` adds 1, and
+`--` takes 1 away. They are statements, so they can't go inside an expression.
+
+```javascript
+count: i32 = 1
+count += 5     // count = count + 5
+count++
+```
+
 #### Variable Annotations
 
 Every variable in Mylo must be annotated with a specific type:
@@ -335,6 +346,8 @@ Elements can be sliced using the `:` operator in the index. Inclusive Slicing (l
 - `[0:1]` returning indices 0 and 1 (first and next).
 - `[1:3]` returning indices 1, 2, and 3 (second, third and fourth element).
 - `[-1]`  returning the last element.
+
+Reading or writing a single element past the end is a runtime error.
 ```javascript
 struct Color {
     rgba: i32
@@ -506,6 +519,11 @@ if (age < 10) {
 Mylo supports binary comparisons the same as C:
 less than`<`, less than or equal to`<=`, greater than`>`, greater than or equal to`>=`, not equal `!=` and  equal to`==`.
 
+Join them with `&&` (and) and `||` (or). The right side only runs if it's needed, so this is safe:
+```javascript
+if (i < len(list) && list[i] > 0) { print("positive") }
+```
+
 <a name="for-loops"></a>
 ### For loops
 For loops can be range based, checked or iterated. See here:
@@ -543,7 +561,7 @@ for (index <= 100) {
 
 <a name="iterated"></a>
 #### Iterated
-Lists can be iterated over, using the `in` keyword.
+Lists, maps and strings can be iterated over, using the `in` keyword.
 ```javascript
 my_pets: string[] = ["dog", "cat", "fish"]
 for (x in my_pets) {
@@ -609,6 +627,8 @@ print(my_num)
 my_num = add_one_to_my_number(my_num)
 print(my_num)
 ```
+
+A call has to pass every argument, and no more, or it's a compile-time error.
 
 Functions without explicit type annotations default to `any`. You can annotate parameter types and return types using `-> Type`:
 
