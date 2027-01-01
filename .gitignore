@@ -1,0 +1,7 @@
+# Build folder
+/build/
+
+# Native modules, which are built beside their .mylo files
+/modules/**/*.so
+/modules/**/*.dylib
+/modules/**/*.dll
