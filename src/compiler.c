@@ -363,8 +363,9 @@ int find_global(char *name) {
     return -1;
 }
 
+// An index into funcs, or -1.
 int find_func(char *name) {
-    for (int i = 0; i < func_count; i++) if (strcmp(funcs[i].name, name) == 0) return funcs[i].addr;
+    for (int i = 0; i < func_count; i++) if (strcmp(funcs[i].name, name) == 0) return i;
     return -1;
 }
 
@@ -1347,6 +1348,69 @@ static void c_gen_ffi_wrappers(FILE *fp) {
     }
 }
 
+// --- Calls ---
+
+// Parses the ( ) of a call, leaving each argument on the stack, and returns how many there were.
+static int parse_arguments() {
+    int count = 0;
+    match(TK_LPAREN);
+    if (curr.type != TK_RPAREN) {
+        expression(); count++;
+        while (curr.type == TK_COMMA) { match(TK_COMMA); expression(); count++; }
+    }
+    match(TK_RPAREN);
+    return count;
+}
+
+static void check_argument_count(const Token *name_token, const char *name, int expected, int got) {
+    if (expected == got) return;
+    curr = *name_token; // Point at the call, not at what follows it.
+    error("'%s' takes %d argument%s, not %d", name, expected, expected == 1 ? "" : "s", got);
+}
+
+// Parses a call to name, from its (, and emits it. The result is left on the stack.
+static void parse_call(const Token *name_token, char *name) {
+    int arg_count = parse_arguments();
+    int func = find_func(name);
+    int std_idx = func == -1 ? find_stdlib_func(name) : -1;
+    int cfn_idx = func == -1 && std_idx == -1 ? find_cfn(name) : -1;
+    if (std_idx != -1) {
+        check_argument_count(name_token, name, std_library[std_idx].arg_count, arg_count);
+        emit(OP_NATIVE); emit(std_idx);
+        return;
+    }
+    if (cfn_idx != -1) {
+        check_argument_count(name_token, name, ffi_blocks[cfn_idx].arg_count, arg_count);
+        int std_count = 0;
+        while (std_library[std_count].name != NULL) std_count++;
+        emit(OP_NATIVE); emit(std_count + cfn_idx);
+        return;
+    }
+    if (func == -1) {
+        char m[MAX_IDENTIFIER * 2];
+        get_mangled_name(m, name);
+        func = find_func(m);
+    }
+    if (func == -1) { curr = *name_token; error("Undefined function '%s'", name); }
+    check_argument_count(name_token, name, funcs[func].param_count, arg_count);
+    emit(OP_CALL); emit(funcs[func].addr); emit(arg_count);
+}
+
+// The same for a method. The struct it's called on is already on the stack, and becomes self.
+static void parse_method_call(int struct_idx, const Token *name_token) {
+    int arg_count = parse_arguments();
+    char full_name[MAX_IDENTIFIER * 2];
+    sprintf(full_name, "%s_%s", struct_defs[struct_idx].name, name_token->text);
+    int func = find_func(full_name);
+    if (func == -1) error("Undefined method '%s'", full_name);
+    if (funcs[func].param_count == 0) {
+        curr = *name_token;
+        error("Method '%s' needs 'self' as its first parameter", name_token->text);
+    }
+    check_argument_count(name_token, name_token->text, funcs[func].param_count - 1, arg_count);
+    emit(OP_CALL); emit(funcs[func].addr); emit(arg_count + 1);
+}
+
 void factor() {
     split_decrement();
     if (curr.type == TK_NUM) {
@@ -1581,33 +1645,7 @@ void factor() {
             return;
         }
         if (curr.type == TK_LPAREN) {
-            match(TK_LPAREN);
-            int arg_count = 0;
-            if (curr.type != TK_RPAREN) {
-                expression(); arg_count++;
-                while (curr.type == TK_COMMA) { match(TK_COMMA); expression(); arg_count++; }
-            }
-            match(TK_RPAREN);
-            int faddr = find_func(name);
-            if (faddr != -1) { emit(OP_CALL); emit(faddr); emit(arg_count); return; }
-            int std_idx = find_stdlib_func(name);
-            if (std_idx != -1) {
-                if (std_library[std_idx].arg_count != arg_count) error("StdLib function '%s' expects %d args", name, std_library[std_idx].arg_count);
-                emit(OP_NATIVE); emit(std_idx); return;
-            }
-
-            int cfn_idx = find_cfn(name);
-            if (cfn_idx != -1) {
-                if (ffi_blocks[cfn_idx].arg_count != arg_count) error("CFN function '%s' expects %d args", name, ffi_blocks[cfn_idx].arg_count);
-                int std_count = 0;
-                while (std_library[std_count].name != NULL) std_count++;
-                emit(OP_NATIVE); emit(std_count + cfn_idx); return;
-            }
-
-            char m[MAX_IDENTIFIER * 2]; get_mangled_name(m, name);
-            faddr = find_func(m);
-            if (faddr != -1) { emit(OP_CALL); emit(faddr); emit(arg_count); return; }
-            curr = start_token; error("Undefined function '%s'", name);
+            parse_call(&start_token, name);
         } else {
             int loc = find_local(name); int type_id = -1; bool is_array = false;
             if (loc != -1) {
@@ -1620,7 +1658,7 @@ void factor() {
             }
             while (curr.type == TK_DOT || curr.type == TK_LBRACKET) {
                 if (curr.type == TK_DOT) {
-                    match(TK_DOT); char f[MAX_IDENTIFIER]; strcpy(f, curr.text); match(TK_ID);
+                    match(TK_DOT); Token method_token = curr; char f[MAX_IDENTIFIER]; strcpy(f, curr.text); match(TK_ID);
 
                     if (type_id < 0) error("Accessing member '%s' of untyped/primitive var.", f);
 
@@ -1629,18 +1667,7 @@ void factor() {
                         int method_idx = find_method(type_id, f);
                         if (method_idx != -1) {
                             if (curr.type != TK_LPAREN) error("Method '%s' must be called", f);
-                            match(TK_LPAREN);
-                            int arg_count = 1; // 'self' is implicitly pushed by the previous emit(OP_LVAR) or emit(OP_GET)
-                            if (curr.type != TK_RPAREN) {
-                                expression(); arg_count++;
-                                while (curr.type == TK_COMMA) { match(TK_COMMA); expression(); arg_count++; }
-                            }
-                            match(TK_RPAREN);
-                            char full_name[MAX_IDENTIFIER * 2];
-                            sprintf(full_name, "%s_%s", struct_defs[type_id].name, f);
-                            int faddr = find_func(full_name);
-                            if (faddr == -1) error("Undefined method '%s'", full_name);
-                            emit(OP_CALL); emit(faddr); emit(arg_count);
+                            parse_method_call(type_id, &method_token);
                             type_id = -1; // Methods don't have statically typed return values right now
                             continue;
                         }
@@ -2536,56 +2563,8 @@ static void parse_id_statement(Token start_token, char *name) {
             emit(globals[glob].addr);
         }
     } else if (curr.type == TK_LPAREN) {
-        match(TK_LPAREN);
-        int arg_count = 0;
-        if (curr.type != TK_RPAREN) {
-            expression();
-            arg_count++;
-            while (curr.type == TK_COMMA) {
-                match(TK_COMMA);
-                expression();
-                arg_count++;
-            }
-        }
-        match(TK_RPAREN);
-        int faddr = find_func(name);
-        if (faddr != -1) {
-            emit(OP_CALL);
-            emit(faddr);
-            emit(arg_count);
-            emit(OP_POP);
-            return;
-        }
-        int std_idx = find_stdlib_func(name);
-        if (std_idx != -1) {
-            if (std_library[std_idx].arg_count != arg_count) error("StdLib function '%s' expects %d args", name,
-                                                                   std_library[std_idx].arg_count);
-            emit(OP_NATIVE);
-            emit(std_idx);
-            emit(OP_POP);
-            return;
-        }
-
-        int cfn_idx = find_cfn(name);
-        if (cfn_idx != -1) {
-            if (ffi_blocks[cfn_idx].arg_count != arg_count) error("CFN function '%s' expects %d args", name, ffi_blocks[cfn_idx].arg_count);
-            int std_count = 0; 
-            while (std_library[std_count].name != NULL) std_count++;
-            emit(OP_NATIVE); emit(std_count + cfn_idx); emit(OP_POP); return;
-        }
-
-        char m[MAX_IDENTIFIER * 2];
-        get_mangled_name(m, name);
-        faddr = find_func(m);
-        if (faddr != -1) {
-            emit(OP_CALL);
-            emit(faddr);
-            emit(arg_count);
-            emit(OP_POP);
-            return;
-        }
-        curr = start_token;
-        error("Undefined function '%s'", name);
+        parse_call(&start_token, name);
+        emit(OP_POP);
     } else if (curr.type == TK_DOT || curr.type == TK_LBRACKET) {
         int loc = find_local(name);
         int type_id = -1;
@@ -2611,6 +2590,7 @@ static void parse_id_statement(Token start_token, char *name) {
         while (curr.type == TK_DOT || curr.type == TK_LBRACKET) {
             if (curr.type == TK_DOT) {
                 match(TK_DOT);
+                Token method_token = curr;
                 char f[MAX_IDENTIFIER];
                 strcpy(f, curr.text);
                 match(TK_ID);
@@ -2622,20 +2602,7 @@ static void parse_id_statement(Token start_token, char *name) {
                     int method_idx = find_method(type_id, f);
                     if (method_idx != -1) {
                         if (curr.type != TK_LPAREN) error("Method '%s' must be called", f);
-                        match(TK_LPAREN);
-                        int arg_count = 1; // 'self' is implicitly pushed
-                        if (curr.type != TK_RPAREN) {
-                            expression(); arg_count++;
-                            while (curr.type == TK_COMMA) { match(TK_COMMA); expression(); arg_count++; }
-                        }
-                        match(TK_RPAREN);
-                        char full_name[MAX_IDENTIFIER * 2];
-                        sprintf(full_name, "%s_%s", struct_defs[type_id].name, f);
-                        int faddr = find_func(full_name);
-                        if (faddr == -1) error("Undefined method '%s'", full_name);
-                        emit(OP_CALL);
-                        emit(faddr);
-                        emit(arg_count);
+                        parse_method_call(type_id, &method_token);
                         emit(OP_POP);
                         break;
                     }
@@ -3035,6 +3002,7 @@ void struct_decl() {
     int idx = struct_count++;
     strcpy(struct_defs[idx].name, m);
     struct_defs[idx].field_count = 0;
+    struct_defs[idx].method_count = 0; // From an earlier compile, in an editor.
     while (curr.type == TK_ID || curr.type == TK_FN) {
         if (curr.type == TK_ID) {
             if (struct_defs[idx].field_count >= MAX_FIELDS) error("Struct '%s' has too many fields (the limit is %d)", m, MAX_FIELDS);
@@ -3446,7 +3414,9 @@ void parse_function_body(char* registered_name, char* mangled_name, int implicit
     compiling_vm->lines[p - 1] = 0;
     compiling_vm->lines[p] = 0;
     strcpy(funcs[func_count].name, mangled_name);
-    funcs[func_count++].addr = compiling_vm->code_size;
+    funcs[func_count].addr = compiling_vm->code_size;
+    funcs[func_count].param_count = 0;
+    int func_idx = func_count++;
     vm_register_function(compiling_vm, registered_name, compiling_vm->code_size);
 
     int start_debug_idx = debug_symbol_count;
@@ -3471,6 +3441,7 @@ void parse_function_body(char* registered_name, char* mangled_name, int implicit
             ti.id = implicit_self_type;
         }
         int loc = alloc_var(true, arg_name, ti.id, ti.is_array);
+        funcs[func_idx].param_count++; // Before the body, which may call this function.
 
         if (ti.id != TYPE_ANY && typed_arg_count < MAX_FFI_ARGS) {
             typed_args[typed_arg_count].offset = locals[loc].offset;

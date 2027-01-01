@@ -33,6 +33,7 @@ typedef struct {
 typedef struct {
     char name[MAX_IDENTIFIER];
     int addr;
+    int param_count; // Including a method's self
 } FuncDebugInfo;
 
 extern FuncDebugInfo funcs[MAX_GLOBALS];

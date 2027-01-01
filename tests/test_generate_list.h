@@ -2151,6 +2151,40 @@ inline TestOutput test_write_past_end() {
     return all_of(results);
 }
 
+inline TestOutput test_argument_count() {
+    std::string code = "fn none() { ret 0 }\nfn one(a) { ret a }\nfn two(a: i32, b: i32) { ret a + b }\n"
+                       "mod M { fn inner(a) { ret a } }\ncfn atoi(text: str) -> i32\n"
+                       "struct P {\n x: i32\n fn get(self) { ret self.x }\n fn plus(self, n) { ret self.x + n }\n fn bad() { ret 1 } }\n"
+                       "p: P = {x=1}\n";
+    std::vector<TestOutput> results = {
+        run_source_test(code + "none()\nprint(one(two(1, 2)) + M::inner(4))\nprint(p.plus(p.get()) + atoi(\"5\"))\n"
+                        "fn down(n) { if (n == 0) { ret 0 } ret down(n - 1) }\nprint(down(3))\n", "7\n7\n0\n"),
+        run_compile_error_test(code + "p.bad()\n", "needs 'self'"),
+        // The error is on the line of the call.
+        run_compile_error_test("fn one(a) { ret a }\none()\n\nprint(1)\n", "[Line 2] Error: 'one' takes 1 argument, not 0"),
+    };
+    std::pair<const char*, const char*> wrong[] = {
+        {"none(1)", "'none' takes 0 arguments, not 1"},
+        {"one()", "'one' takes 1 argument, not 0"},
+        {"one(1, 2)", "'one' takes 1 argument, not 2"},
+        {"two(1)", "'two' takes 2 arguments, not 1"},
+        {"M::inner()", "takes 1 argument, not 0"},
+        {"p.get(1)", "'get' takes 0 arguments, not 1"},
+        {"p.plus()", "'plus' takes 1 argument, not 0"},
+        {"p.plus(1, 2)", "'plus' takes 1 argument, not 2"},
+        {"len()", "'len' takes 1 argument, not 0"},
+        {"len([], 1)", "'len' takes 1 argument, not 2"},
+        {"atoi()", "'atoi' takes 1 argument, not 0"},
+        {"atoi(\"1\", 2)", "'atoi' takes 1 argument, not 2"},
+    };
+    for (auto &w : wrong) {
+        results.push_back(run_compile_error_test(code + w.first + "\n", w.second));
+        results.push_back(run_compile_error_test(code + "print(" + w.first + ")\n", w.second));
+    }
+    results.push_back(run_compile_error_test("fn down(n) { ret down() }\n", "'down' takes 1 argument, not 0"));
+    return all_of(results);
+}
+
 inline void test_generate_list() {
     ADD_TEST("Test Test", test_test);
     ADD_TEST("Test Print", test_hello_world);
@@ -2289,5 +2323,6 @@ inline void test_generate_list() {
     ADD_TEST("Test Add And Remove Typed", test_add_remove_typed);
     ADD_TEST("Test Add And Remove Errors", test_add_remove_errors);
     ADD_TEST("Test Write Past End", test_write_past_end);
+    ADD_TEST("Test Argument Count", test_argument_count);
 }
 #endif //MYLO_TEST_GENERATE_LIST_H
