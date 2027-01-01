@@ -90,6 +90,9 @@ add_test(NAME mylo_tests COMMAND tests WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_
 find_package(Python3 COMPONENTS Interpreter)
 if(Python3_Interpreter_FOUND)
     add_test(NAME dap_tests COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dap.py $<TARGET_FILE:mylo>)
+    # --repl, --dump, --bundle and --build, and the web server, which needs port 8080.
+    add_test(NAME cli_tests COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_cli.py $<TARGET_FILE:mylo>)
+    set_tests_properties(cli_tests PROPERTIES RUN_SERIAL ON)
 endif()
 
 set_target_properties(mylo PROPERTIES ENABLE_EXPORTS ON)
