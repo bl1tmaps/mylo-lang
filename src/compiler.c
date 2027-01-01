@@ -431,6 +431,18 @@ static int next_ffi_index() {
     return ffi_count++;
 }
 
+// C only sets as much of the register as the return type needs, so the rest has to be dropped.
+static double cfn_integer_result(const char* type, intptr_t raw) {
+    if (strcmp(type, "bool") == 0) return (unsigned char)raw != 0;
+    if (strcmp(type, "u8") == 0 || strcmp(type, "byte") == 0) return (uint8_t)raw;
+    if (strcmp(type, "i8") == 0) return (int8_t)raw;
+    if (strcmp(type, "u16") == 0) return (uint16_t)raw;
+    if (strcmp(type, "i16") == 0) return (int16_t)raw;
+    if (strcmp(type, "u32") == 0) return (uint32_t)raw;
+    if (strcmp(type, "i32") == 0) return (int32_t)raw;
+    return (double)raw;
+}
+
 void dynamic_cfn_invoker(VM* vm) {
     int id = vm->bytecode[vm->ip - 1];
     int std_count = 0;
@@ -583,7 +595,7 @@ void dynamic_cfn_invoker(VM* vm) {
         case 16: ret_i = ((intptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))fn)(a_int[0], a_int[1], a_int[2], a_int[3], a_int[4], a_int[5], a_int[6], a_int[7], a_int[8], a_int[9], a_int[10], a_int[11], a_int[12], a_int[13], a_int[14], a_int[15]); break;
         default: printf("Dynamic CFN supports up to 16 arguments\n"); mylo_exit(1);
     }
-    vm_push(vm, (double)ret_i, T_NUM);
+    vm_push(vm, cfn_integer_result(block->return_type, ret_i), T_NUM);
 }
 
 static void parse_cfn_decl() {

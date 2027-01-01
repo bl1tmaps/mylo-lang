@@ -2013,20 +2013,24 @@ static void exec_cast_op(VM* vm, int target_type, bool is_check_only) {
         if (current_type != T_NUM) RUNTIME_ERROR("Type Mismatch: Expected Number");
 
         if (!is_check_only) {
+            // Going through 64 bits wraps the same way everywhere. C doesn't define a double
+            // that's too big for a smaller type, and ARM and x86 differ.
+            double rounded = floor(val);
+            long long whole = rounded >= -9223372036854775808.0 && rounded < 9223372036854775808.0 ? (long long)rounded : 0;
             if (target_type == TYPE_U8 || target_type == TYPE_BYTES) {
-                vm->stack[vm->sp] = (double)((unsigned char)floor(val));
+                vm->stack[vm->sp] = (double)((unsigned char)whole);
             } else if (target_type == TYPE_U16) {
-                vm->stack[vm->sp] = (double)((unsigned short)floor(val));
+                vm->stack[vm->sp] = (double)((unsigned short)whole);
             } else if (target_type == TYPE_U32) {
-                vm->stack[vm->sp] = (double)((unsigned int)floor(val));
+                vm->stack[vm->sp] = (double)((unsigned int)whole);
             } else if (target_type == TYPE_U64) {
                 vm->stack[vm->sp] = (double)((unsigned long long)floor(val));
             } else if (target_type == TYPE_I8) {
-                vm->stack[vm->sp] = (double)((signed char)floor(val));
+                vm->stack[vm->sp] = (double)((signed char)whole);
             } else if (target_type == TYPE_I16) {
-                vm->stack[vm->sp] = (double)((short)floor(val));
+                vm->stack[vm->sp] = (double)((short)whole);
             } else if (target_type == TYPE_I32) {
-                vm->stack[vm->sp] = (double)((int)floor(val));
+                vm->stack[vm->sp] = (double)((int)whole);
             } else if (target_type == TYPE_I64) {
                 vm->stack[vm->sp] = (double)((long long)floor(val));
             } else if (target_type == TYPE_BOOL || target_type == TYPE_BOOL_ARRAY) {

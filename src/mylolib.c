@@ -2043,6 +2043,16 @@ const char *HTML_SCREEN =
 static int server_fd = -1;
 static int client_fd = -1;
 
+#ifdef _WIN32
+// Ending the program would reset the connection, and lose what the browser hadn't read.
+static void close_web_client(void) {
+  if (client_fd == -1) return;
+  shutdown(client_fd, SD_SEND);
+  closesocket(client_fd);
+  client_fd = -1;
+}
+#endif
+
 void std_canvas_init(VM *vm) {
   int port = 8080;
   struct sockaddr_in addr;
@@ -2053,6 +2063,7 @@ void std_canvas_init(VM *vm) {
 #ifdef _WIN32
     WSADATA wsa;
     WSAStartup(MAKEWORD(2, 2), &wsa);
+    atexit(close_web_client);
 #endif
     server_fd = socket(AF_INET, SOCK_STREAM, 0);
     setsockopt(server_fd, SOL_SOCKET, SO_REUSEADDR, (char *)&opt, sizeof(opt));
