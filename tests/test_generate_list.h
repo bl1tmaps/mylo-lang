@@ -2055,6 +2055,35 @@ inline TestOutput test_block_comments() {
     });
 }
 
+inline TestOutput test_copy() {
+    return all_of({
+        run_source_test("a: i32[] = [1, 2, 3]\nb: i32[] = copy(a)\nb[0] = 9\nprint(a)\nprint(b)\nprint(type(b))\n", "[1, 2, 3]\n[9, 2, 3]\ni32[]\n"),
+        run_source_test("a: u8[] = b\"abcdefghi\"\nb: u8[] = copy(a)\nb[8] = 65\nprint(a)\nprint(b)\n", "b\"abcdefghi\"\nb\"abcdefghA\"\n"),
+        run_source_test("a: array = [1, \"x\"]\nb: array = copy(a)\nb[1] = 2\nprint(a)\nprint(b)\n", "[1, \"x\"]\n[1, 2]\n"),
+        run_source_test("a: map = {\"x\" = 1}\nb: map = copy(a)\nb[\"x\"] = 2\nfor (i in 1...20) { b[f\"{i}\"] = i }\n"
+                        "print(a)\nprint(len(b))\nprint(b[\"20\"])\n", "{x: 1}\n21\n20\n"),
+        run_source_test("struct P { x: i32, name: string }\na: P = {x=1, name=\"p\"}\nb: P = copy(a)\nb.x = 2\n"
+                        "print(a.x)\nprint(b.x)\nprint(b.name)\n", "1\n2\np\n"),
+        run_source_test("print(copy(5))\nprint(copy(\"s\"))\nprint(copy([]))\nprint(copy({}))\n", "5\ns\n[]\n{}\n"),
+    });
+}
+
+inline TestOutput test_copy_is_deep() {
+    return all_of({
+        run_source_test("struct P { at: i32[], m: map }\na: P[] = [{at=[1], m={\"k\" = [2]}}]\nb: P[] = copy(a)\n"
+                        "b[0].at[0] = 7\nin_b: map = b[0].m\nlist: array = in_b[\"k\"]\nlist[0] = 8\n"
+                        "print(a[0].at)\nprint(a[0].m)\nprint(b[0].at)\nprint(b[0].m)\n", "[1]\n{k: [2]}\n[7]\n{k: [8]}\n"),
+        // One row used twice is still one row in the copy, and not the original's.
+        run_source_test("row: i32[] = [0]\na: array = [row, row]\nb: array = copy(a)\nb[0][0] = 5\nprint(a)\nprint(b)\n", "[[0], [0]]\n[[5], [5]]\n"),
+        // A loop, and a chain too long to recurse along.
+        run_source_test("a: array = [1, 2]\na[0] = a\nb: array = copy(a)\nb[1] = 3\nc: array = b[0]\nprint(c[1])\nprint(a[1])\n", "3\n2\n"),
+        run_source_test("a: array = [0]\nfor (i in 1...200000) { a = [a] }\nb: array = copy(a)\nprint(len(b))\n", "1\n"),
+        // Copying out of a region keeps it. Enough copies make the arena move.
+        run_source_test("kept: array = []\nregion r\nr::a: array = [[1, 2]]\nkept = copy(r::a)\nclear r\nprint(kept)\n", "[[1, 2]]\n"),
+        run_source_test("a: array = [list(100000), {\"k\" = 1}]\nfor (i in 1...30) { a = copy(a) }\nprint(len(a[0]))\nprint(a[1])\n", "100000\n{k: 1}\n"),
+    });
+}
+
 inline void test_generate_list() {
     ADD_TEST("Test Test", test_test);
     ADD_TEST("Test Print", test_hello_world);
@@ -2187,5 +2216,7 @@ inline void test_generate_list() {
     ADD_TEST("Test Compound Assignment Errors", test_compound_assignment_errors);
     ADD_TEST("Test Minus Minus Expression", test_minus_minus_expression);
     ADD_TEST("Test Block Comments", test_block_comments);
+    ADD_TEST("Test Copy", test_copy);
+    ADD_TEST("Test Copy Is Deep", test_copy_is_deep);
 }
 #endif //MYLO_TEST_GENERATE_LIST_H
