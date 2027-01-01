@@ -81,6 +81,9 @@ EXAMPLES:
   Start REPL with debug mode:
     ./mylo --repl                                                                                                                                                                                                                                                                                                         
 
+  Build a bytecoded binary:
+    ./mylo --bundle my_app.mylo
+
   Build a native application (with or without inline C Code):
     ./mylo --build my_file.mylo                               <-- Produced out.c                                                                                                                                                                                                                                          
      cc out.c src/vm.c src/mylolib.c -o mylo_app -Isrc -lm    <-- Uses GNU / C Compiler to build native Executable                                                                                                                                                                                                        

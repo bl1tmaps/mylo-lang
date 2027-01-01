@@ -65,6 +65,13 @@ for (dog: Dog in dogs) {
 }</code></pre>
 <pre class="out"><code>Mylo is 48 cm long
 Rex is 71.5 cm long</code></pre>
+<h2 id="share"><a href="#share">Share it as one file</a></h2>
+<pre class="sh" data-test="mac"><code>mylo --bundle dogs.mylo
+./mylo_exe</code></pre>
+<pre class="out"><code>Successfully created standalone executable: mylo_exe
+Mylo is 48 cm long
+Rex is 71.5 cm long</code></pre>
+<p><code>mylo_exe</code> holds your program and Mylo. Whoever you send it to installs nothing, and you don't need a compiler. Games and plots <a href="tools.html#bundle">work too</a>.</p>
 <h2 id="what-you-get"><a href="#what-you-get">What you get</a></h2>
 <ul>
     <li><strong>One small program.</strong> <code>mylo</code> is under 1 MB and needs nothing installed.</li>

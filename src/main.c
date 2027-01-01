@@ -316,7 +316,6 @@ void print_help() {
     SET_COLOUR(FG_DEFAULT, BG_DEFAULT);
     printf("    ./mylo --bundle my_app.mylo\n\n");
 
-
     SET_COLOUR(FG_GRAY, BG_DEFAULT);
     printf("  Build a native application (with or without inline C Code):\n");
     SET_COLOUR(FG_DEFAULT, BG_DEFAULT);
@@ -383,6 +382,10 @@ static void print_config(const MyloVMOptions* opts, const char* source) {
 
 
 int main(int argc, char** argv) {
+    // Modules are found beside this file, and --bundle copies it.
+    static char exe_path[1024];
+    get_executable_path(exe_path, sizeof(exe_path), argv[0]);
+    if (argc > 0) argv[0] = exe_path;
     get_executable_dir(mylo_exe_dir, sizeof(mylo_exe_dir), argv[0]);
 
     // A bundled program takes its settings from beside the executable.

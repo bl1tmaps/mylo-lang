@@ -10,6 +10,13 @@
 #include <dirent.h>
 #include <sys/stat.h>
 #endif
+#ifdef __linux__
+#include <unistd.h>
+#endif
+#ifdef __APPLE__
+#include <limits.h>
+#include <mach-o/dyld.h>
+#endif
 
 char *read_file(const char *fn) {
   FILE *f = fopen(fn, "rb");
@@ -60,6 +67,28 @@ void get_executable_dir(char* out_path, int size, const char* argv0) {
     } else {
         strcpy(out_path, ".");
     }
+}
+
+void get_executable_path(char* out_path, int size, const char* argv0) {
+#if defined(_WIN32)
+    DWORD length = GetModuleFileNameA(NULL, out_path, (DWORD)size);
+    if (length > 0 && length < (DWORD)size) return;
+#elif defined(__linux__)
+    ssize_t length = readlink("/proc/self/exe", out_path, size - 1);
+    if (length > 0 && length < size - 1) {
+        out_path[length] = '\0';
+        return;
+    }
+#elif defined(__APPLE__)
+    char found[PATH_MAX], resolved[PATH_MAX];
+    uint32_t length = sizeof(found);
+    if (_NSGetExecutablePath(found, &length) == 0 && realpath(found, resolved) &&
+        strlen(resolved) < (size_t)size) {
+        strcpy(out_path, resolved);
+        return;
+    }
+#endif
+    snprintf(out_path, size, "%s", argv0 ? argv0 : "");
 }
 
 char* find_file_recursive(const char* base_path, const char* target_file) {

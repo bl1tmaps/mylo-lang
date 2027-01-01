@@ -20,6 +20,7 @@ Attributes of <pre class="mylo">:
     data-run="web"          connect to it like a browser would
 Attributes of <pre class="sh">, which hold commands:
     data-test               run it with bash (skipped on Windows); examples/, modules/ and src/ are there
+    data-test="mac"         run it on macOS as well as Linux
     data-notest="reason"    don't
 """
 
@@ -196,7 +197,7 @@ class Page:
             return
         if "test" not in data:
             return fail(where, "mark this with data-test, or data-notest and a reason")
-        if os.name == "nt" or sys.platform == "darwin":
+        if os.name == "nt" or (sys.platform == "darwin" and data["test"] != "mac"):
             counts["skipped"] += 1
             return
         counts["commands"] += 1
@@ -204,11 +205,9 @@ class Page:
         tools = self.folder / "tools"
         if not tools.exists():
             tools.mkdir()
-            wrapper = tools / "mylo"
-            wrapper.write_text(f'#!/bin/sh\nexec "{self.mylo}" "$@"\n')
-            wrapper.chmod(0o755)
+            (tools / "mylo").symlink_to(self.mylo)
         if not (self.folder / "mylo").exists():
-            shutil.copy(tools / "mylo", self.folder / "mylo")
+            shutil.copy(self.mylo, self.folder / "mylo")   # A copy, as download.html builds over it.
         env = dict(os.environ, PATH=f"{tools}:{os.environ['PATH']}", MYLO_PLOT_HEADLESS="1", MYLO_PW_FRAMES="10")
         try:
             done = subprocess.run(["bash", "-e", "-o", "pipefail", "-c", code], cwd=self.folder, env=env, timeout=300,

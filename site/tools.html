@@ -81,13 +81,25 @@
 &gt; exit</code></pre>
 <p>Use <code>print</code> to see a value.</p>
 <h2 id="bundle"><a href="#bundle">Make a program to share</a></h2>
-<p><code>--bundle</code> puts your script and the VM in one file. You don't need a compiler, and the other person doesn't need Mylo.</p>
+<p><code>--bundle</code> puts your script and Mylo in one file. You don't need a compiler, and whoever runs it doesn't need Mylo.</p>
 <pre class="mylo" data-name="hello.mylo"><code>print("Hello")</code></pre>
 <pre class="out"><code>Hello</code></pre>
-<pre class="sh" data-test><code>mylo --bundle hello.mylo &gt; bundle.log
+<pre class="sh" data-test="mac"><code>mylo --bundle hello.mylo
 ./mylo_exe</code></pre>
-<pre class="out"><code>Hello</code></pre>
-<p>The file is always called <code>mylo_exe</code>. On Windows, rename it to end in <code>.exe</code>. If the script uses <a href="modules.html">modules</a>, send their <code>.so</code> or <code>.dll</code> files with it.</p>
+<pre class="out"><code>Successfully created standalone executable: mylo_exe
+Hello</code></pre>
+<p>The file is always called <code>mylo_exe</code>, so rename it. On Windows, end the name in <code>.exe</code>.</p>
+<p>It runs on the system you made it on. For a Windows program, bundle it on Windows.</p>
+<h3 id="bundle-with"><a href="#bundle-with">What to send with it</a></h3>
+<div class="wide"><table>
+<tr><th>If the script uses</th><th>Put beside the program</th></tr>
+<tr><td><a href="pixel-window.html">PixelWindow</a> or <a href="plot.html">plotting</a></td><td>Nothing. They're built into Mylo</td></tr>
+<tr><td><a href="raylib.html">raylib</a>, <a href="gtk.html">GTK</a> or your own module</td><td>Its <code>.so</code> or <code>.dll</code> file</td></tr>
+<tr><td>Files it opens, such as pictures</td><td>Those files</td></tr>
+<tr><td><a href="#settings">Settings</a></td><td><code>mylovm.conf</code></td></tr>
+</table></div>
+<p>To keep a file inside the program, <a href="language.html#modules">embed</a> it.</p>
+<p class="note">In 0.4.1 and older, write <code>./mylo --bundle</code> from the <code>Mylo</code> folder (<code>mylo.exe --bundle</code> on Windows). Just <code>mylo</code> can't find itself.</p>
 <h2 id="ide"><a href="#ide">Mylo IDE</a></h2>
 <figure><img src="img/ide.png" alt="Mylo IDE paused on a line, with variables, the call stack and memory use" width="1400" height="860"></figure>
 <pre class="sh" data-notest="opens a window"><code>mylo-ide script.mylo</code></pre>
