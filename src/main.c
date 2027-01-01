@@ -97,6 +97,11 @@ void disassemble(VM* vm) {
                 i += len;
                 break;
             }
+            case OP_PSH_NUM: {
+                int idx = vm->bytecode[i++];
+                printf("[%d] (%g)", idx, vm->constants[idx]);
+                break;
+            }
             case OP_PSH_STR: {
                 int idx = vm->bytecode[i++];
                 printf("[%d] (\"%s\")", idx, vm->string_pool[idx]);

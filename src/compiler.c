@@ -40,7 +40,9 @@ typedef enum {
     TK_MONITOR,
     TK_DEBUGGER,
     TK_OR,
-    TK_AND
+    TK_AND,
+    TK_ADD_ASSIGN, TK_SUB_ASSIGN, TK_MUL_ASSIGN, TK_DIV_ASSIGN, TK_MOD_ASSIGN,
+    TK_INC, TK_DEC
 } MyloTokenType;
 
 // Token Names for pretty printing
@@ -57,6 +59,7 @@ const char *TOKEN_NAMES[] = {
     "true", "false", "*", "/", "%",
     "embed", "Type Definition", "region", "clear", "monitor",
     "debugger","||","&&",
+    "+=", "-=", "*=", "/=", "%=", "++", "--",
 };
 
 // Mylo Exit Function
@@ -65,7 +68,7 @@ extern void mylo_exit(int code);
 void match(MyloTokenType t);
 
 const char *get_token_name(MyloTokenType t) {
-    if (t < 0 || t > TK_AND) return "Unknown";
+    if (t < 0 || t > TK_DEC) return "Unknown";
     return TOKEN_NAMES[t];
 }
 
@@ -776,6 +779,17 @@ void next_token() {
             while (*src != '\n' && *src != '\0') src++;
             continue;
         }
+        if (*src == '/' && *(src + 1) == '*') {
+            curr.line = line;
+            curr.start = src;
+            curr.length = 2;
+            for (src += 2; !(*src == '*' && *(src + 1) == '/'); src++) {
+                if (*src == '\0') error("This comment has no closing */");
+                if (*src == '\n') line++;
+            }
+            src += 2;
+            continue;
+        }
         break;
     }
 
@@ -964,11 +978,11 @@ void next_token() {
         case '}': curr.type = TK_RBRACE; break;
         case '[': curr.type = TK_LBRACKET; break;
         case ']': curr.type = TK_RBRACKET; break;
-        case '+': curr.type = TK_PLUS; break;
-        case '-': curr.type = TK_MINUS; break;
-        case '*': curr.type = TK_MUL; break;
-        case '/': curr.type = TK_DIV; break;
-        case '%': curr.type = TK_MOD_OP; break;
+        case '+': if (*src == '=') { src++; curr.type = TK_ADD_ASSIGN; } else if (*src == '+') { src++; curr.type = TK_INC; } else curr.type = TK_PLUS; break;
+        case '-': if (*src == '=') { src++; curr.type = TK_SUB_ASSIGN; } else if (*src == '-') { src++; curr.type = TK_DEC; } else curr.type = TK_MINUS; break;
+        case '*': if (*src == '=') { src++; curr.type = TK_MUL_ASSIGN; } else curr.type = TK_MUL; break;
+        case '/': if (*src == '=') { src++; curr.type = TK_DIV_ASSIGN; } else curr.type = TK_DIV; break;
+        case '%': if (*src == '=') { src++; curr.type = TK_MOD_ASSIGN; } else curr.type = TK_MOD_OP; break;
         case ':': curr.type = TK_COLON; break;
         case ',': curr.type = TK_COMMA; break;
         case '.': curr.type = TK_DOT; break;
@@ -1015,6 +1029,52 @@ int get_type_id_from_token(const char *txt) {
 void match(MyloTokenType t) {
     if (curr.type == t) next_token();
     else error("Expected '%s', got '%s'", get_token_name(t), get_token_name(curr.type));
+}
+
+// --- Compound assignment: +=, -=, *=, /=, %=, ++ and -- ---
+
+// The maths a compound assignment does, or -1 if this token isn't one.
+static int compound_op(MyloTokenType t) {
+    switch (t) {
+        case TK_ADD_ASSIGN: case TK_INC: return OP_ADD;
+        case TK_SUB_ASSIGN: case TK_DEC: return OP_SUB;
+        case TK_MUL_ASSIGN: return OP_MUL;
+        case TK_DIV_ASSIGN: return OP_DIV;
+        case TK_MOD_ASSIGN: return OP_MOD;
+        default: return -1;
+    }
+}
+
+// Stops if a compound assignment is somewhere it can't work. Call it where a statement or an
+// expression has ended, or hasn't started: otherwise the token would be skipped without a word.
+static void reject_compound_op() {
+    if (compound_op(curr.type) == -1) return;
+    error("'%s' goes after a variable, item or field, in a statement of its own", get_token_name(curr.type));
+}
+
+// Parses the rest of a compound assignment. The old value is on the stack, and the new one replaces it.
+static void compound_value() {
+    MyloTokenType t = curr.type;
+    next_token();
+    if (t == TK_INC || t == TK_DEC) {
+        emit(OP_PSH_NUM); emit(make_const(compiling_vm, 1.0));
+    } else {
+        expression();
+        last_expr_was_range = false;
+    }
+    emit(compound_op(t));
+}
+
+// In an expression, the -- of 5--1 is two minus signs, so this puts the second one back.
+// One with no value after it, or that starts a line, was meant to take away 1, and is left alone.
+static void split_decrement() {
+    if (curr.type != TK_DEC || prev_token.line != curr.line) return;
+    char *next = src;
+    while (*next == ' ' || *next == '\t') next++;
+    if (*next == '\0' || !(isalnum((unsigned char)*next) || strchr("\"([{.-", *next))) return;
+    src = curr.start + 1;
+    curr.type = TK_MINUS;
+    curr.length = 1;
 }
 
 bool parse_namespaced_id(char *out_name) {
@@ -1288,6 +1348,7 @@ static void c_gen_ffi_wrappers(FILE *fp) {
 }
 
 void factor() {
+    split_decrement();
     if (curr.type == TK_NUM) {
         int idx = make_const(compiling_vm, curr.val_float);
         emit(OP_PSH_NUM); emit(idx);
@@ -1454,9 +1515,14 @@ void factor() {
                     if (len >= 256) len = 255;
                     strncpy(expr_code, expr_start, len); expr_code[len] = '\0';
                     char *old_src = src; Token old_token = curr; int old_line = line;
-                    
+                    // An error shows the code around it, which is now this copy.
+                    char *old_start = current_file_start;
+                    current_file_start = expr_code;
+
                     src = expr_code; next_token(); expression();
-                    
+                    reject_compound_op();
+
+                    current_file_start = old_start;
                     src = old_src; curr = old_token; line = old_line;
                     emit(OP_CAT);
                     ptr++; start = ptr;
@@ -1592,7 +1658,10 @@ void factor() {
         }
     } else if (curr.type == TK_LPAREN) {
         match(TK_LPAREN); expression(); match(TK_RPAREN);
-    } else error("Unexpected token '%s' in expression", curr.text);
+    } else {
+        reject_compound_op();
+        error("Unexpected token '%s' in expression", curr.text);
+    }
 }
 
 
@@ -1616,7 +1685,7 @@ void term() {
 
 void additive_expr() {
     term(); // Parses multiplication/division first
-    while (curr.type == TK_PLUS || curr.type == TK_MINUS) {
+    while (split_decrement(), curr.type == TK_PLUS || curr.type == TK_MINUS) {
         MyloTokenType op = curr.type;
         next_token();
         term();
@@ -2371,8 +2440,9 @@ static void parse_var_decl(char *name) {
 }
 
 static void parse_id_statement(Token start_token, char *name) {
-    if (curr.type == TK_EQ_ASSIGN) {
-        match(TK_EQ_ASSIGN);
+    bool compound = compound_op(curr.type) != -1;
+    if (curr.type == TK_EQ_ASSIGN || compound) {
+        if (!compound) match(TK_EQ_ASSIGN);
         int loc = find_local(name);
         int glob = -1;
         if (loc == -1) {
@@ -2395,6 +2465,9 @@ static void parse_id_statement(Token start_token, char *name) {
         if (var_type != TYPE_STR && var_type != TYPE_ANY && curr.type == TK_STR) {
             error("Type mismatch: cannot assign string to non-string '%s'", name);
         }
+        if (var_type == TYPE_STR && !is_array && (curr.type == TK_INC || curr.type == TK_DEC)) {
+            error("Type mismatch: '%s' needs a number, and '%s' is a string", get_token_name(curr.type), name);
+        }
 
         CompilerRegion* reg = get_region_for_namespaced_name(name);
         if (reg) {
@@ -2404,7 +2477,10 @@ static void parse_id_statement(Token start_token, char *name) {
             emit(OP_SET_CTX);
         }
 
-        expression();
+        if (compound) {
+            EMIT_GET(loc != -1, loc != -1 ? locals[loc].offset : globals[glob].addr);
+            compound_value();
+        } else expression();
 
         if (reg) {
             emit(OP_POP_CTX);
@@ -2539,9 +2615,19 @@ static void parse_id_statement(Token start_token, char *name) {
                 }
 
                 int field_type = struct_defs[type_id].field_types[offset];
-                if (curr.type == TK_EQ_ASSIGN) {
-                    match(TK_EQ_ASSIGN);
-                    expression();
+                bool compound = compound_op(curr.type) != -1;
+                if (curr.type == TK_EQ_ASSIGN || compound) {
+                    if (compound) {
+                        // The struct stays on the stack for OP_HSET, so it's only looked up once.
+                        emit(OP_DUP);
+                        emit(OP_HGET);
+                        emit(offset);
+                        emit(type_id);
+                        compound_value();
+                    } else {
+                        match(TK_EQ_ASSIGN);
+                        expression();
+                    }
 
                     // Strong Typing: If the leaf field has a specific type, cast the expression result
                     if (field_type != TYPE_ANY && !struct_defs[type_id].field_is_array[offset]) {
@@ -2577,9 +2663,17 @@ static void parse_id_statement(Token start_token, char *name) {
                     emit(OP_SLICE);
                 } else {
                     match(TK_RBRACKET);
-                    if (curr.type == TK_EQ_ASSIGN) {
-                        match(TK_EQ_ASSIGN);
-                        expression();
+                    bool compound = compound_op(curr.type) != -1;
+                    if (curr.type == TK_EQ_ASSIGN || compound) {
+                        if (compound) {
+                            // The array and index stay on the stack for OP_ASET, so they only run once.
+                            emit(OP_DUP2);
+                            emit(OP_AGET);
+                            compound_value();
+                        } else {
+                            match(TK_EQ_ASSIGN);
+                            expression();
+                        }
                         emit(OP_ASET);
                         emit(OP_POP);
                         break;
@@ -3309,7 +3403,10 @@ void statement() {
             emit(make_const(compiling_vm, 0.0));
         } else expression();
         emit(OP_RET);
-    } else if (curr.type != TK_EOF) next_token();
+    } else {
+        reject_compound_op();
+        if (curr.type != TK_EOF) next_token();
+    }
 }
 
 void parse_function_body(char* registered_name, char* mangled_name, int implicit_self_type) {
@@ -3735,6 +3832,7 @@ void compile_repl(VM* vm, char *source, int *out_start_ip) {
     *out_start_ip = vm->code_size;
 
     if (curr.type == TK_EOF) return;
+    reject_compound_op();
 
     if (curr.type == TK_FN) function();
     else if (curr.type == TK_STRUCT) struct_decl();
@@ -3760,6 +3858,7 @@ void compile_repl(VM* vm, char *source, int *out_start_ip) {
     } else {
         expression();
     }
+    reject_compound_op();
     emit(OP_HLT);
 
     if (vm->global_symbols) free(vm->global_symbols);

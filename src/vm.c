@@ -34,7 +34,7 @@ const char *OP_NAMES[] = {
     "JMP", "JZ", "JNZ",
     "CALL", "RET",
     "PRN", "HLT", "CAT",
-    "ALLOC", "HSET", "HGET", "DUP",
+    "ALLOC", "HSET", "HGET", "DUP", "DUP2",
     "POP",
     "NATIVE",
     "ARR", "AGET", "ALEN", "SLICE",
@@ -2082,7 +2082,7 @@ int vm_step(VM* vm, bool debug_trace) {
 
     if (debug_trace) {
         int op = vm->bytecode[vm->ip];
-        if (op >= 0 && op <= OP_DEBUGGER) {
+        if (op >= 0 && op <= OP_CAST_ARR) {
             printf("[TRACE] IP:%04d Line:%d SP:%2d OP:%s\n", vm->ip, vm->lines[vm->ip], vm->sp, OP_NAMES[op]);
         }
     }
@@ -2093,6 +2093,11 @@ int vm_step(VM* vm, bool debug_trace) {
         case OP_PSH_NUM: { int idx = vm->bytecode[vm->ip++]; vm_push(vm, vm->constants[idx], T_NUM); break; }
         case OP_PSH_STR: { int idx = vm->bytecode[vm->ip++]; vm_push(vm, (double)idx, T_STR); break; }
         case OP_DUP: CHECK_STACK(1); vm_push(vm, vm->stack[vm->sp], vm->stack_types[vm->sp]); break;
+        case OP_DUP2: // Copies the top two values, in order.
+            CHECK_STACK(2);
+            vm_push(vm, vm->stack[vm->sp - 1], vm->stack_types[vm->sp - 1]);
+            vm_push(vm, vm->stack[vm->sp - 1], vm->stack_types[vm->sp - 1]);
+            break;
         case OP_POP: vm_pop(vm); break;
 
         // Math & Logic

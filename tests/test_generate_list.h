@@ -1993,6 +1993,68 @@ inline TestOutput test_loop_over_wrong_type() {
     });
 }
 
+inline TestOutput test_compound_assignment() {
+    std::string ops = "n += 5\nprint(n)\nn -= 2\nprint(n)\nn *= 3 + 1\nprint(n)\nn /= 5\nprint(n)\n"
+                      "n %= 2\nprint(n)\nn++\nprint(n)\nn--\nn--\nprint(n)\n";
+    std::string results = "6\n4\n16\n3\n1\n2\n0\n"; // 16 / 5 is stored in an i32 as 3.
+    return all_of({
+        run_source_test("n: i32 = 1\n" + ops, results),
+        run_source_test("fn f(n: i32) {\n" + ops + "}\nf(1)\n", results),
+        run_source_test("n: i32 = 1\nfn f() {\n" + ops + "}\nf()\n", results),
+        run_source_test("mod M { n: i32 = 1\nfn f() { n += 2 } }\nM::f()\nM::n *= 5\nprint(M::n)\n", "15\n"),
+        run_source_test("s: string = \"a\"\ns += \"b\"\ns += 1\nprint(s)\n", "ab1\n"),
+        run_source_test("a: f64[] = [1]\na += [2]\nprint(a)\na *= 10\nprint(a)\n", "[1, 2]\n[10, 20]\n"),
+        run_source_test("region r\nr::a: i32[] = [1]\nr::a += [2]\nprint(r::a)\nclear r\n", "[1, 2]\n"),
+    });
+}
+
+inline TestOutput test_compound_assignment_targets() {
+    return all_of({
+        // Array items: typed, untyped and bytes.
+        run_source_test("a: i32[] = [1, 2, 3]\na[0] += 5\na[1]++\na[2] -= 10\nprint(a)\n", "[6, 3, -7]\n"),
+        run_source_test("a: array = [1, \"x\"]\na[0]--\na[1] += \"y\"\nprint(a)\n", "[0, \"xy\"]\n"),
+        run_source_test("b: u8[] = [250]\nb[0] += 1\nprint(b[0])\n", "251\n"),
+        run_source_test("g: array = [[1, 2], [3, 4]]\ng[1][0] *= 7\nprint(g)\n", "[[1, 2], [21, 4]]\n"),
+        run_source_test("m: map = {\"a\" = 1}\nm[\"a\"] += 2\nm[\"a\"]++\nprint(m)\n", "{a: 4}\n"),
+        // Fields, which keep their type, and chains of them.
+        run_source_test("struct In { n: i32 }\nstruct Out { part: In, all: i32[]\n fn up(self) { self.part.n++ } }\n"
+                        "o: Out = {part={n=7}, all=[1, 2]}\no.up()\no.part.n /= 3\no.all[1] += 5\n"
+                        "print(o.part.n)\nprint(o.all)\n", "2\n[1, 7]\n"),
+        // The target runs once.
+        run_source_test("calls: i32 = 0\nfn at() { calls++ ret 0 }\na: i32[] = [5]\n"
+                        "a[at()] += 1\na[at()]++\nprint(a)\nprint(calls)\n", "[7]\n2\n"),
+    });
+}
+
+inline TestOutput test_compound_assignment_errors() {
+    std::string misplaced = "goes after a variable, item or field";
+    std::vector<TestOutput> results = {
+        run_compile_error_test("n += 1\n", "'n' is not declared"),
+        run_compile_error_test("s: string = \"a\"\ns++\n", "'++' needs a number"),
+        run_runtime_error_test("n: i32 = 1\nn += \"a\"\n", "Expected Number"),
+        run_runtime_error_test("s: string = \"a\"\ns -= \"b\"\n", "Invalid types for math"),
+        run_runtime_error_test("a: i32[] = [1]\na[1] += 1\n", "Index OOB"),
+        run_runtime_error_test("m: map = {}\nm[\"new\"] -= 1\n", "Invalid types for math"),
+    };
+    for (const char* line : {"++n", "--n", "a[0:1] += 1", "f() += 1", "x: i32 += 1", "x: i32 = n++", "x: i32 = n--",
+                             "print(f\"{n++}\")", "print(f\"{n--}\")", "x: i32 = n\n--x", "n++ ++", "5 += 1"}) {
+        results.push_back(run_compile_error_test(
+            "n: i32 = 1\na: i32[] = [1, 2]\nfn f() { ret 1 }\n" + std::string(line) + "\nprint(n)\n", misplaced));
+    }
+    return all_of(results);
+}
+
+inline TestOutput test_minus_minus_expression() {
+    return run_source_test("n: i32 = 5\nprint(n--1)\nprint(n - -n)\nprint(5 --n)\nprint(--n)\nprint(1---n)\n", "6\n10\n10\n5\n-4\n");
+}
+
+inline TestOutput test_block_comments() {
+    return all_of({
+        run_source_test("/* a\n n += 1 -- \"it's\" */ print(1) /**/ print(2 /* two */)\n", "1\n2\n"),
+        run_compile_error_test("print(1)\n/* never\nclosed", "no closing */"),
+    });
+}
+
 inline void test_generate_list() {
     ADD_TEST("Test Test", test_test);
     ADD_TEST("Test Print", test_hello_world);
@@ -2120,5 +2182,10 @@ inline void test_generate_list() {
     ADD_TEST("Test Array Any/All", test_array_element_branch_if_any_all);
     ADD_TEST("Test String Loop", test_string_loop);
     ADD_TEST("Test Loop Over Wrong Type", test_loop_over_wrong_type);
+    ADD_TEST("Test Compound Assignment", test_compound_assignment);
+    ADD_TEST("Test Compound Assignment Targets", test_compound_assignment_targets);
+    ADD_TEST("Test Compound Assignment Errors", test_compound_assignment_errors);
+    ADD_TEST("Test Minus Minus Expression", test_minus_minus_expression);
+    ADD_TEST("Test Block Comments", test_block_comments);
 }
 #endif //MYLO_TEST_GENERATE_LIST_H
