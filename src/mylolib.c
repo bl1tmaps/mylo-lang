@@ -2047,7 +2047,7 @@ static int client_fd = -1;
 // Ending the program would reset the connection, and lose what the browser hadn't read.
 static void close_web_client(void) {
   if (client_fd == -1) return;
-  shutdown(client_fd, SD_SEND);
+  shutdown(client_fd, 1); // 1 is SD_SEND, which only winsock2.h names.
   closesocket(client_fd);
   client_fd = -1;
 }
