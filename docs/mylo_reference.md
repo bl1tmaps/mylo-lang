@@ -907,11 +907,11 @@ We build it by producing a C source file with embedded VM code and wrapper code 
 > mylo --build example.mylo
 ```
 
-We then just compile it, like any other C file, but we need to include
-the Mylo VM source and headers.
+We then just compile it, like any other C file, with Mylo's own source.
 ```shell
-# This produces mylo_app
-> gcc out.c ../src/vm.c -o mylo_app -I../src -lm
+# This produces mylo_app, from the mylo-lang folder
+> gcc out.c src/vm.c src/mylolib.c src/utils.c src/debug_adapter.c src/compiler.c src/vm_options.c \
+    -Isrc -o mylo_app -lm
 ```
 
 Our application can then be executed (without a runtime):

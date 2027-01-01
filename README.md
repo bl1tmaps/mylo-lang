@@ -86,7 +86,8 @@ EXAMPLES:
 
   Build a native application (with or without inline C Code):
     ./mylo --build my_file.mylo                               <-- Produced out.c                                                                                                                                                                                                                                          
-     cc out.c src/vm.c src/mylolib.c -o mylo_app -Isrc -lm    <-- Uses GNU / C Compiler to build native Executable                                                                                                                                                                                                        
+    cc out.c src/vm.c src/mylolib.c src/utils.c src/debug_adapter.c src/compiler.c src/vm_options.c \
+        -Isrc -o mylo_app -lm                                 <-- Uses GNU / C Compiler to build native Executable
     ./mylo_app                                                <-- Runs like any other executable, with bundled VM.                                                                                                                                                                                                        
                                                                                                                                                                                                                                                                                                                           
   Dynamically or Statically Use C Code:                                                                                                                                                                                                                                                                                   
@@ -335,7 +336,8 @@ We build it by producing a C source file with embedded VM bytecode and wrapper c
 We then just compile it, like any other C file, including the Mylo VM source and headers:
 ```shell
 # This produces mylo_app
-> gcc out.c src/vm.c src/mylolib.c -o mylo_app -Isrc -lm  
+> gcc out.c src/vm.c src/mylolib.c src/utils.c src/debug_adapter.c src/compiler.c src/vm_options.c \
+    -Isrc -o mylo_app -lm
 ```
 
 Our application can then be executed natively:

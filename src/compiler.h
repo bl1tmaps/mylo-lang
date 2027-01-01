@@ -82,6 +82,9 @@ extern int global_count;
 extern LocalSymbol locals[MAX_GLOBALS];
 extern int local_count;
 
+// What out.c, from --build, has to be compiled with.
+#define MYLO_BUILD_SOURCES "src/vm.c src/mylolib.c src/utils.c src/debug_adapter.c src/compiler.c src/vm_options.c"
+
 // Compiler entry point
 void parse(VM* vm, char *source);
 // Names the main script, so debuggers and errors can refer to it. Call before parse().

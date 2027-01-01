@@ -3744,8 +3744,8 @@ void compile_to_c_source(VM* vm, const char *output_filename) {
     fprintf(fp, "            }\n");
     fprintf(fp, "        }\n");
     fprintf(fp, "    }\n\n");
-    // Instantiate VM on stack or heap
-    fprintf(fp, "    VM vm;\n");
+    // Static, so it starts as zeros: vm_init() takes anything else for a VM to reuse.
+    fprintf(fp, "    static VM vm;\n");
     fprintf(fp, "    vm_init(&vm);\n\n");
 
     fprintf(fp, "    // Load Embedded Code\n");
@@ -3797,11 +3797,7 @@ void compile_to_c_source(VM* vm, const char *output_filename) {
     setTerminalColor(MyloFgYellow, MyloBgColorDefault);
     printf("    + ");
     setTerminalColor(MyloFgDefault, MyloBgColorDefault);
-    printf("The Mylo VM implementation code (vm.c and vm.h), located in 'mylo-lang/src'\n");
-    setTerminalColor(MyloFgYellow, MyloBgColorDefault);
-    printf("    + ");
-    setTerminalColor(MyloFgDefault, MyloBgColorDefault);
-    printf("The Mylo Standard Library (mylolib.c and mylolib.h), located in 'mylo-lang/src'\n");
+    printf("The Mylo source code, in 'mylo-lang/src'. Run the command from 'mylo-lang'\n");
     setTerminalColor(MyloFgYellow, MyloBgColorDefault);
     printf("    + ");
     setTerminalColor(MyloFgDefault, MyloBgColorDefault);
@@ -3817,7 +3813,7 @@ void compile_to_c_source(VM* vm, const char *output_filename) {
     setTerminalColor(MyloFgYellow, MyloBgColorDefault);
     printf("  Example Command:\n\n");
     setTerminalColor(MyloFgWhite, MyloBgColorDefault);
-    printf("     cc %s src/vm.c src/mylolib.c -Isrc/ -o mylo_executable -lm\n\n", output_filename);
+    printf("     cc %s " MYLO_BUILD_SOURCES " -Isrc -o mylo_executable -lm\n\n", output_filename);
     setTerminalColor(MyloFgDefault, MyloBgColorDefault);
 }
 
