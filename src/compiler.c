@@ -1739,26 +1739,54 @@ void range_expr() {
         last_expr_was_range = false;
     }
 }
-// 1. Create the AND expression parser
-void logic_and_expr() {
-    relation_expr();
-    while (curr.type == TK_AND) {
-        last_expr_was_range = false;
-        match(TK_AND);
-        relation_expr();
-        emit(OP_AND);
+// && and || skip the right side when the left one settles it, and always give 1 or 0.
+// Every side jumps to the same place when it settles the answer. Until that address is known,
+// each jump holds the position of the one before it, starting from -1.
+static void finish_logic_chain(int chain, double settled) {
+    if (chain == -1) return; // There was no operator.
+    emit(OP_PSH_NUM); emit(make_const(compiling_vm, 1.0 - settled));
+    emit(OP_JMP);
+    int end = compiling_vm->code_size;
+    emit(0);
+    while (chain != -1) {
+        int previous = compiling_vm->bytecode[chain];
+        compiling_vm->bytecode[chain] = compiling_vm->code_size;
+        chain = previous;
     }
+    emit(OP_PSH_NUM); emit(make_const(compiling_vm, settled));
+    compiling_vm->bytecode[end] = compiling_vm->code_size;
 }
 
-// 2. Update logic_or_expr to point to logic_and_expr instead of relation_expr
-void logic_or_expr() {
-    logic_and_expr(); //
-    while (curr.type == TK_OR) {
+static int add_to_logic_chain(int chain, int jump_op) {
+    emit(jump_op);
+    emit(chain);
+    return compiling_vm->code_size - 1;
+}
+
+void logic_and_expr() {
+    relation_expr();
+    int chain = -1;
+    while (curr.type == TK_AND) {
+        if (chain == -1) chain = add_to_logic_chain(chain, OP_JZ);
+        match(TK_AND);
+        relation_expr();
         last_expr_was_range = false;
+        chain = add_to_logic_chain(chain, OP_JZ);
+    }
+    finish_logic_chain(chain, 0.0);
+}
+
+void logic_or_expr() {
+    logic_and_expr();
+    int chain = -1;
+    while (curr.type == TK_OR) {
+        if (chain == -1) chain = add_to_logic_chain(chain, OP_JNZ);
         match(TK_OR);
         logic_and_expr();
-        emit(OP_OR);
+        last_expr_was_range = false;
+        chain = add_to_logic_chain(chain, OP_JNZ);
     }
+    finish_logic_chain(chain, 1.0);
 }
 
 void expression() {

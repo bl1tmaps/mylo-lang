@@ -2084,6 +2084,21 @@ inline TestOutput test_copy_is_deep() {
     });
 }
 
+inline TestOutput test_short_circuit() {
+    std::string f = "fn t(n) { print(f\"t{n}\") ret 5 }\nfn f(n) { print(f\"f{n}\") ret 0 }\n";
+    return all_of({
+        // Only what's needed runs, and the result is 1 or 0.
+        run_source_test(f + "print(f(1) && t(2))\nprint(t(1) && t(2))\nprint(t(1) || f(2))\nprint(f(1) || t(2))\nprint(f(1) || f(2))\n",
+                        "f1\n0\nt1\nt2\n1\nt1\n1\nf1\nt2\n1\nf1\nf2\n0\n"),
+        run_source_test(f + "print(t(1) && f(2) && t(3))\nprint(f(1) || t(2) || t(3))\nprint(f(1) && t(2) || t(3) && t(4))\n",
+                        "t1\nf2\n0\nf1\nt2\n1\nf1\nt3\nt4\n1\n"),
+        run_source_test("fn g(n: i32[], i: i32) {\nif (i < len(n) && n[i] > 0) { ret \"yes\" }\nret i >= len(n) || n[i] == 0 ? \"no\" else \"minus\" }\n"
+                        "print(g([1, -1], 0))\nprint(g([1, -1], 1))\nprint(g([1, -1], 2))\n", "yes\nminus\nno\n"),
+        run_source_test("i: i32 = 0\nn: i32[] = [1, 1, 1]\nfor (i < len(n) && n[i] == 1) { i++ }\nprint(i)\n", "3\n"),
+        run_source_test("a: i32[] = [1 && 2, 0 || 0, 3 > 2 && 2 > 1]\nprint(a)\n", "[1, 0, 1]\n"),
+    });
+}
+
 inline void test_generate_list() {
     ADD_TEST("Test Test", test_test);
     ADD_TEST("Test Print", test_hello_world);
@@ -2218,5 +2233,6 @@ inline void test_generate_list() {
     ADD_TEST("Test Block Comments", test_block_comments);
     ADD_TEST("Test Copy", test_copy);
     ADD_TEST("Test Copy Is Deep", test_copy_is_deep);
+    ADD_TEST("Test Short Circuit", test_short_circuit);
 }
 #endif //MYLO_TEST_GENERATE_LIST_H
