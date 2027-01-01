@@ -6,7 +6,7 @@ Like a sausage dog, it is not serious, but it is cool.
 
 #### 🦗 Mylo is alpha, so expect bugs.
 
-Check out the [Language Reference](docs/mylo_reference.md).
+[Website](https://bl1tmaps.github.io/mylo-lang/) · [Download](https://bl1tmaps.github.io/mylo-lang/download.html) · [Tutorial](https://bl1tmaps.github.io/mylo-lang/tutorial-1.html) · [Language Reference](docs/mylo_reference.md)
 
 ## Hello Mylo
 Here is `hello.mylo`:
@@ -178,6 +178,18 @@ cmake -B build -DCMAKE_BUILD_TYPE=Release -DMODULES=ON
 cd build
 make -j8
 ```
+
+### The website
+The pages are plain HTML in `site/`, with no build step. To see them, open `site/index.html`.
+
+`tests/test_site.py` runs every example on them, and fails if one prints something else. After changing a
+page, or the language:
+```bash
+> python3 tests/test_site.py build/mylo             # check the examples and links
+> python3 tests/test_site.py build/mylo --update    # rewrite the outputs, pictures and menus
+```
+`--update` needs ImageMagick, and copies the menu in `index.html` to the other pages. Read what it changed
+before committing. Merges to `main` publish the site.
 
 ### The 'modules' directory
 Modules, that contain .mylo wrappers and binary shared libraries are 

@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PixelWindow - Mylo</title>
+<meta name="description" content="Open a window from Mylo, draw pixels, shapes and text, and read the keyboard and mouse.">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<div class="site">
+<div class="to-menu"><a href="index.html"><img src="img/mylo.svg" alt="Mylo" width="713" height="263"></a> <a href="#menu">Menu</a></div>
+<nav id="menu">
+    <a href="index.html"><img src="img/mylo.svg" alt="Mylo" width="713" height="263"></a>
+    <p>Start</p>
+    <ul>
+        <li><a href="download.html">Download</a></li>
+        <li><a href="tutorial-1.html">1. First steps</a></li>
+        <li><a href="tutorial-2.html">2. Count words</a></li>
+        <li><a href="tutorial-3.html">3. Make Pong</a></li>
+        <li><a href="tutorial-4.html">4. Plot data</a></li>
+        <li><a href="tutorial-5.html">5. Call C</a></li>
+    </ul>
+    <p>Reference</p>
+    <ul>
+        <li><a href="language.html">Language</a></li>
+        <li><a href="stdlib.html">Standard library</a></li>
+        <li><a href="c.html">Using C</a></li>
+        <li><a href="tools.html">Tools</a></li>
+    </ul>
+    <p>Modules</p>
+    <ul>
+        <li><a href="modules.html">Overview</a></li>
+        <li><a href="pixel-window.html">PixelWindow</a></li>
+        <li><a href="plot.html">Plotting</a></li>
+        <li><a href="raylib.html">raylib</a></li>
+        <li><a href="gtk.html">GTK</a></li>
+    </ul>
+    <p>More</p>
+    <ul>
+        <li><a href="examples.html">Examples</a></li>
+        <li><a href="https://github.com/bl1tmaps/mylo-lang">GitHub</a></li>
+    </ul>
+</nav>
+<main id="main">
+<h1>PixelWindow</h1>
+<p class="lead">A window, an array of pixels, and functions to draw in it. The <a href="tutorial-3.html">Pong tutorial</a> uses most of it.</p>
+<pre class="mylo" data-name="window.mylo" data-img="img/pixel-window.png"><code>import native "pixel_window.mylo"
+
+W: i32 = 480
+H: i32 = 270
+win: i32 = PW::create_window(W, H, "Shapes", false)
+pixels: u8[] = PW::create_buffer(W, H)
+
+forever {
+    if (PW::process_events(win) == false) { break }
+
+    PW::clear_buffer(pixels, W, H, 239, 246, 250)
+    PW::draw_rect(pixels, W, H, 40, 60, 110, 110, 3, true, 118, 187, 221)
+    PW::draw_circle(pixels, W, H, 240, 115, 55, 3, false, 19, 47, 87)
+    PW::draw_triangle(pixels, W, H, 385, 60, 330, 170, 440, 170, 3, true, 68, 162, 209)
+    PW::draw_line(pixels, W, H, 40, 195, 440, 195, 2, 19, 47, 87)
+    PW::draw_text(pixels, W, H, "Square, circle, triangle", 40, 215, 16, 19, 47, 87)
+
+    PW::update_window(win, pixels)
+    sleep(16)
+}
+PW::destroy_window(win)</code></pre>
+<figure><img src="img/pixel-window.png" alt="A filled square, the outline of a circle and a filled triangle above a line of pixel text" width="480" height="270"></figure>
+<ul class="contents">
+    <li><a href="#window">Window</a></li>
+    <li><a href="#drawing">Drawing</a></li>
+    <li><a href="#keyboard">Keyboard</a></li>
+    <li><a href="#mouse">Mouse</a></li>
+    <li><a href="#pictures">Pictures</a></li>
+    <li><a href="#testing">Test without a window</a></li>
+</ul>
+<h2 id="window"><a href="#window">Window</a></h2>
+<div class="wide"><table>
+<tr><th>Function</th><th></th></tr>
+<tr><td><code>create_window(width, height, title, resizable)</code></td><td>Opens a window and returns its number, or 0 if it can't</td></tr>
+<tr><td><code>create_buffer(width, height)</code></td><td>An array with 3 bytes for each pixel</td></tr>
+<tr><td><code>process_events(win)</code></td><td>Reads the keyboard and mouse. False once the window is closed. Call it every frame</td></tr>
+<tr><td><code>update_window(win, pixels)</code></td><td>Shows the array</td></tr>
+<tr><td><code>destroy_window(win)</code></td><td>Closes the window</td></tr>
+</table></div>
+<p>Wait with <code>sleep(16)</code> each frame, or the game runs as fast as the computer can.</p>
+<h2 id="drawing"><a href="#drawing">Drawing</a></h2>
+<p>Each one starts with the array and its size, and ends with a colour: red, green and blue, from 0 to 255. Drawing off the edge is safe.</p>
+<div class="wide"><table>
+<tr><th>Function</th><th></th></tr>
+<tr><td><code>clear_buffer(pixels, W, H, r, g, b)</code></td><td>Fills everything</td></tr>
+<tr><td><code>draw_pixel(pixels, W, H, x, y, r, g, b)</code></td><td>One pixel</td></tr>
+<tr><td><code>draw_line(pixels, W, H, x0, y0, x1, y1, thickness, r, g, b)</code></td><td>A line</td></tr>
+<tr><td><code>draw_rect(pixels, W, H, x, y, w, h, thickness, filled, r, g, b)</code></td><td>A rectangle, from its top left</td></tr>
+<tr><td><code>draw_circle(pixels, W, H, x, y, radius, thickness, filled, r, g, b)</code></td><td>A circle, from its centre</td></tr>
+<tr><td><code>draw_triangle(pixels, W, H, x1, y1, x2, y2, x3, y3, thickness, filled, r, g, b)</code></td><td>A triangle</td></tr>
+<tr><td><code>draw_text(pixels, W, H, text, x, y, size, r, g, b)</code></td><td>Text. Sizes go in steps of 8, so 20 draws as 16</td></tr>
+</table></div>
+<p><code>x</code> goes right and <code>y</code> goes down, from the top left. <code>thickness</code> only matters when <code>filled</code> is false.</p>
+<h2 id="keyboard"><a href="#keyboard">Keyboard</a></h2>
+<div class="wide"><table>
+<tr><th>Function</th><th></th></tr>
+<tr><td><code>is_key_down(win, key)</code></td><td>True for as long as it's held</td></tr>
+<tr><td><code>is_key_pressed(win, key)</code></td><td>True only on the frame it goes down</td></tr>
+</table></div>
+<p>For letters and numbers, use <code>ord("Q")</code>, in capitals. The rest have names:</p>
+<ul>
+    <li><code>PW::KEY_LEFT</code> <code>KEY_RIGHT</code> <code>KEY_UP</code> <code>KEY_DOWN</code></li>
+    <li><code>PW::KEY_SPACE</code> <code>KEY_ENTER</code> <code>KEY_ESCAPE</code> <code>KEY_TAB</code> <code>KEY_BACKSPACE</code></li>
+    <li><code>PW::KEY_LSHIFT</code> <code>KEY_RSHIFT</code> <code>KEY_LCTRL</code> <code>KEY_RCTRL</code> <code>KEY_LALT</code> <code>KEY_RALT</code></li>
+    <li><code>PW::KEY_F1</code> to <code>KEY_F12</code></li>
+</ul>
+<h2 id="mouse"><a href="#mouse">Mouse</a></h2>
+<div class="wide"><table>
+<tr><th>Function</th><th></th></tr>
+<tr><td><code>get_mouse_x(win)</code>, <code>get_mouse_y(win)</code></td><td>Where it is, from 0 to 1. Multiply by the width or height</td></tr>
+<tr><td><code>is_mouse_down(win, button)</code></td><td>True while held. 0 is left, 1 is right, 2 is middle</td></tr>
+<tr><td><code>is_mouse_pressed(win, button)</code></td><td>True only on the frame it goes down</td></tr>
+<tr><td><code>get_mouse_wheel(win)</code></td><td>Notches since the last frame. In releases after 0.4.1</td></tr>
+</table></div>
+<h2 id="pictures"><a href="#pictures">Pictures</a></h2>
+<p><code>load_image_rgba(file)</code> and <code>load_image_rgb(file)</code> read a PNG, JPEG, BMP or GIF. The result has <code>width</code>, <code>height</code>, <code>channels</code> and <code>pixels</code>. If it can't be read, <code>width</code> is 0.</p>
+<pre class="mylo" data-name="cat.mylo" data-img="img/pixel-cat.png"><code>import native "pixel_window.mylo"
+
+cat: PW::Image = PW::load_image_rgba("modules/raylib/cat.png")
+W: i32 = 360
+H: i32 = 200
+win: i32 = PW::create_window(W, H, "Cat", false)
+pixels: u8[] = PW::create_buffer(W, H)
+
+for (PW::process_events(win)) {
+    PW::clear_buffer(pixels, W, H, 19, 47, 87)
+    PW::blit_subimage_rgba(pixels, W, H, cat.pixels, cat.width, cat.height, 20, 20, 100, 40, 320, 160)
+    PW::update_window(win, pixels)
+    sleep(16)
+}</code></pre>
+<figure><img src="img/pixel-cat.png" alt="Part of a photo of a cat's face, on dark blue" width="360" height="200"></figure>
+<p>Each of these copies an image (<code>src</code>) onto the pixels at <code>x</code>, <code>y</code>:</p>
+<div class="wide"><table>
+<tr><th>Function</th><th></th></tr>
+<tr><td><code>blit_sprite_rgba(pixels, W, H, src, src_w, src_h, x, y)</code></td><td>A whole image, with its transparency</td></tr>
+<tr><td><code>blit_subimage_rgba(pixels, W, H, src, src_w, src_h, x, y, sx, sy, sw, sh)</code></td><td>Part of one, such as a frame in a sprite sheet</td></tr>
+<tr><td><code>blit_sprite(pixels, W, H, src, src_w, src_h, x, y, r, g, b)</code></td><td>An RGB image, leaving out one colour</td></tr>
+<tr><td><code>blit_subimage(pixels, W, H, src, src_w, src_h, x, y, sx, sy, sw, sh, r, g, b)</code></td><td>Part of one, leaving out one colour</td></tr>
+</table></div>
+<h2 id="testing"><a href="#testing">Test without a window</a></h2>
+<p>Set <code>MYLO_PW_FRAMES</code>, and the program runs for that many frames with no window. <code>MYLO_PW_SAVE</code> saves the last frame. This is in releases after 0.4.1.</p>
+<pre class="sh" data-test><code>MYLO_PW_FRAMES=60 MYLO_PW_SAVE=frame.ppm mylo window.mylo</code></pre>
+<footer>
+<div class="dog" role="img" aria-label="A very long sausage dog"><i></i><i></i><i></i></div>
+<p>Mylo is <a href="https://github.com/bl1tmaps/mylo-lang/blob/main/LICENSE.txt">MIT licensed</a>. Something wrong? <a href="https://github.com/bl1tmaps/mylo-lang/issues">Open an issue</a>.</p>
+</footer>
+</main>
+</div>
+</body>
+</html>

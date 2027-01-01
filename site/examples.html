@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Examples - Mylo</title>
+<meta name="description" content="Games, solvers, a ray tracer and a live web page, all written in Mylo.">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<div class="site">
+<div class="to-menu"><a href="index.html"><img src="img/mylo.svg" alt="Mylo" width="713" height="263"></a> <a href="#menu">Menu</a></div>
+<nav id="menu">
+    <a href="index.html"><img src="img/mylo.svg" alt="Mylo" width="713" height="263"></a>
+    <p>Start</p>
+    <ul>
+        <li><a href="download.html">Download</a></li>
+        <li><a href="tutorial-1.html">1. First steps</a></li>
+        <li><a href="tutorial-2.html">2. Count words</a></li>
+        <li><a href="tutorial-3.html">3. Make Pong</a></li>
+        <li><a href="tutorial-4.html">4. Plot data</a></li>
+        <li><a href="tutorial-5.html">5. Call C</a></li>
+    </ul>
+    <p>Reference</p>
+    <ul>
+        <li><a href="language.html">Language</a></li>
+        <li><a href="stdlib.html">Standard library</a></li>
+        <li><a href="c.html">Using C</a></li>
+        <li><a href="tools.html">Tools</a></li>
+    </ul>
+    <p>Modules</p>
+    <ul>
+        <li><a href="modules.html">Overview</a></li>
+        <li><a href="pixel-window.html">PixelWindow</a></li>
+        <li><a href="plot.html">Plotting</a></li>
+        <li><a href="raylib.html">raylib</a></li>
+        <li><a href="gtk.html">GTK</a></li>
+    </ul>
+    <p>More</p>
+    <ul>
+        <li><a href="examples.html">Examples</a></li>
+        <li><a href="https://github.com/bl1tmaps/mylo-lang">GitHub</a></li>
+    </ul>
+</nav>
+<main id="main">
+<h1>Examples</h1>
+<p class="lead">These are in the <code>examples</code> folder of the download. Run one with <code>mylo examples/maze.mylo</code>.</p>
+<ul class="contents">
+    <li><a href="#galaga">Galaga</a></li>
+    <li><a href="#pong">Pong</a></li>
+    <li><a href="#raytrace">Ray tracer</a></li>
+    <li><a href="#maze">Maze</a></li>
+    <li><a href="#web">Web page</a></li>
+    <li><a href="#threads">Threads</a></li>
+    <li><a href="#sudoku">Sudoku</a></li>
+    <li><a href="#sokoban">Sokoban</a></li>
+    <li><a href="#plots">Plots</a></li>
+</ul>
+<h2 id="galaga"><a href="#galaga">Galaga</a></h2>
+<figure><img src="img/galaga.png" alt="Aliens in rows, some diving and dropping bombs, above a white ship firing pairs of missiles" width="480" height="640"></figure>
+<p>Arrow keys to move and Space to shoot. The bosses take two hits.</p>
+<p>It uses <a href="pixel-window.html">PixelWindow</a>, with every alien drawn from a few rectangles. <a href="https://github.com/bl1tmaps/mylo-lang/blob/main/examples/galaga.mylo">687 lines</a></p>
+<pre class="sh" data-test><code>mylo examples/galaga.mylo</code></pre>
+<pre class="out"><code>Galaga closed cleanly.</code></pre>
+<h2 id="pong"><a href="#pong">Pong</a></h2>
+<figure><img src="img/pong.png" alt="Pong, with a score of 1 to 0" width="640" height="480" loading="lazy"></figure>
+<p>Two players, on W and S and the arrow keys. The <a href="tutorial-3.html">tutorial</a> builds a shorter one. <a href="https://github.com/bl1tmaps/mylo-lang/blob/main/examples/pong.mylo">185 lines</a></p>
+<pre class="sh" data-test><code>mylo examples/pong.mylo</code></pre>
+<pre class="out"><code>Thanks for playing Mylo Pong!</code></pre>
+<h2 id="raytrace"><a href="#raytrace">Ray tracer</a></h2>
+<figure><img src="img/raytrace.png" alt="Shiny coloured spheres with shadows on a checked floor" width="1920" height="1080" loading="lazy"></figure>
+<p>Spheres, shadows and reflections, from nothing but arithmetic. It draws a preview in the terminal and saves <code>raytrace.ppm</code>. It takes about 10 seconds. <a href="https://github.com/bl1tmaps/mylo-lang/blob/main/examples/raytrace.mylo">399 lines</a></p>
+<pre class="sh" data-test><code>mylo examples/raytrace.mylo &gt; preview.txt</code></pre>
+<h2 id="maze"><a href="#maze">Maze</a></h2>
+<p>Two ways through a maze: the fewest steps, and the least wading through water. <a href="https://github.com/bl1tmaps/mylo-lang/blob/main/examples/maze.mylo">235 lines</a></p>
+<pre class="sh" data-test><code>mylo examples/maze.mylo | head -16</code></pre>
+<pre class="out"><code>20x12 maze, start at 1,1 goal at 18,10
+
+BFS: 26 steps, cost 36 (with water at 3):
+####################
+#S.....#...........#
+#*####.#.#########.#
+#*#....#.#.......#.#
+#*#.####.#.#####.#.#
+#*#....~~~~~.....#.#
+#*####.~~~~~.#####.#
+#******ooooo*******#
+#.#####.####.#####*#
+#.................*#
+#.#########.####.#E#
+####################</code></pre>
+<h2 id="web"><a href="#web">Web page</a></h2>
+<figure><img src="img/web.png" alt="Coloured balls joined by lines, beside a radar, on a dark page" width="800" height="600" loading="lazy"></figure>
+<p>An animation drawn in your browser by a running script. Start it, then open <code>http://localhost:8080</code>. <a href="https://github.com/bl1tmaps/mylo-lang/blob/main/examples/web.mylo">153 lines</a></p>
+<pre class="sh" data-notest="runs until stopped; the smaller one in stdlib.html is tested"><code>mylo examples/web.mylo</code></pre>
+<h2 id="threads"><a href="#threads">Threads</a></h2>
+<p>The Mandelbrot set, drawn row by row on several <a href="stdlib.html#threads">threads</a>. <a href="https://github.com/bl1tmaps/mylo-lang/blob/main/examples/mandelbrot_threads.mylo">115 lines</a></p>
+<pre class="sh" data-test><code>mylo examples/mandelbrot_threads.mylo | grep match</code></pre>
+<pre class="out"><code>Rows match serial render: 1</code></pre>
+<p>On an image this small, starting the threads costs more than it saves.</p>
+<h2 id="sudoku"><a href="#sudoku">Sudoku</a></h2>
+<p>Solves three puzzles by trying the most limited square first. The hardest takes about 10 seconds. <a href="https://github.com/bl1tmaps/mylo-lang/blob/main/examples/sudoku.mylo">182 lines</a></p>
+<pre class="sh" data-test><code>mylo examples/sudoku.mylo | tail -12</code></pre>
+<pre class="out"><code>2 3 7 | 8 4 1 | 5 6 9
+1 8 6 | 7 9 5 | 2 4 3
+5 9 4 | 3 2 6 | 7 1 8
+------+-------+------
+3 1 5 | 6 7 4 | 8 9 2
+4 6 9 | 5 8 2 | 1 3 7
+7 2 8 | 1 3 9 | 4 5 6
+------+-------+------
+6 4 2 | 9 1 8 | 3 7 5
+8 5 3 | 4 6 7 | 9 2 1
+9 7 1 | 2 5 3 | 6 8 4</code></pre>
+<h2 id="sokoban"><a href="#sokoban">Sokoban</a></h2>
+<p>A box-pushing puzzle as structs and functions. It plays three moves by itself, as a base for your own. <a href="https://github.com/bl1tmaps/mylo-lang/blob/main/examples/sokoban.mylo">193 lines</a></p>
+<pre class="sh" data-test><code>mylo examples/sokoban.mylo | tail -1</code></pre>
+<pre class="out"><code>Sokoban demo completed successfully!</code></pre>
+<h2 id="plots"><a href="#plots">Plots</a></h2>
+<p>There are 20 more in <a href="https://github.com/bl1tmaps/mylo-lang/tree/main/modules/plot/demos"><code>modules/plot/demos</code></a>, one for each kind of <a href="plot.html">plot</a>.</p>
+<footer>
+<div class="dog" role="img" aria-label="A very long sausage dog"><i></i><i></i><i></i></div>
+<p>Mylo is <a href="https://github.com/bl1tmaps/mylo-lang/blob/main/LICENSE.txt">MIT licensed</a>. Something wrong? <a href="https://github.com/bl1tmaps/mylo-lang/issues">Open an issue</a>.</p>
+</footer>
+</main>
+</div>
+</body>
+</html>

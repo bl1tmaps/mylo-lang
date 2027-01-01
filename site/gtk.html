@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GTK - Mylo</title>
+<meta name="description" content="Make a window with buttons and text boxes from Mylo on Linux, using GTK 3 and a Glade file.">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<div class="site">
+<div class="to-menu"><a href="index.html"><img src="img/mylo.svg" alt="Mylo" width="713" height="263"></a> <a href="#menu">Menu</a></div>
+<nav id="menu">
+    <a href="index.html"><img src="img/mylo.svg" alt="Mylo" width="713" height="263"></a>
+    <p>Start</p>
+    <ul>
+        <li><a href="download.html">Download</a></li>
+        <li><a href="tutorial-1.html">1. First steps</a></li>
+        <li><a href="tutorial-2.html">2. Count words</a></li>
+        <li><a href="tutorial-3.html">3. Make Pong</a></li>
+        <li><a href="tutorial-4.html">4. Plot data</a></li>
+        <li><a href="tutorial-5.html">5. Call C</a></li>
+    </ul>
+    <p>Reference</p>
+    <ul>
+        <li><a href="language.html">Language</a></li>
+        <li><a href="stdlib.html">Standard library</a></li>
+        <li><a href="c.html">Using C</a></li>
+        <li><a href="tools.html">Tools</a></li>
+    </ul>
+    <p>Modules</p>
+    <ul>
+        <li><a href="modules.html">Overview</a></li>
+        <li><a href="pixel-window.html">PixelWindow</a></li>
+        <li><a href="plot.html">Plotting</a></li>
+        <li><a href="raylib.html">raylib</a></li>
+        <li><a href="gtk.html">GTK</a></li>
+    </ul>
+    <p>More</p>
+    <ul>
+        <li><a href="examples.html">Examples</a></li>
+        <li><a href="https://github.com/bl1tmaps/mylo-lang">GitHub</a></li>
+    </ul>
+</nav>
+<main id="main">
+<h1>GTK</h1>
+<p class="lead">Windows with buttons and text boxes, on Linux.</p>
+<p>It's a small bridge with five functions, and more of a starting point than a toolkit. You need GTK 3, which most desktops have.</p>
+<h2 id="example"><a href="#example">Example</a></h2>
+<p>Design the window in <a href="https://glade.gnome.org">Glade</a>, then say what its buttons do. This uses the window in <code>modules/gtk</code>:</p>
+<pre class="mylo" data-name="greet.mylo" data-run="build"><code>import native "gtk_bridge.mylo"
+
+fn on_submit() {
+    name: string = ui_get_text("txt_input")
+    ui_set_text("lbl_output", f"Hello, {name}!")
+}
+
+ui_init("modules/gtk/interface.glade")
+ui_bind_click("btn_submit", "on_submit")
+ui_run()</code></pre>
+<figure><img src="img/gtk.png" alt="A small window with a text box, a Submit button and a label" width="300" height="200"></figure>
+<h2 id="functions"><a href="#functions">Functions</a></h2>
+<div class="wide"><table>
+<tr><th>Function</th><th></th></tr>
+<tr><td><code>ui_init(file)</code></td><td>Loads a Glade file. Its main window must have the id <code>window_main</code></td></tr>
+<tr><td><code>ui_bind_click(id, function)</code></td><td>Calls a function, by name, when a button is clicked</td></tr>
+<tr><td><code>ui_get_text(id)</code></td><td>The text in a text box</td></tr>
+<tr><td><code>ui_set_text(id, text)</code></td><td>Changes a label or text box</td></tr>
+<tr><td><code>ui_run()</code></td><td>Shows the window, and waits for it to close</td></tr>
+</table></div>
+<footer>
+<div class="dog" role="img" aria-label="A very long sausage dog"><i></i><i></i><i></i></div>
+<p>Mylo is <a href="https://github.com/bl1tmaps/mylo-lang/blob/main/LICENSE.txt">MIT licensed</a>. Something wrong? <a href="https://github.com/bl1tmaps/mylo-lang/issues">Open an issue</a>.</p>
+</footer>
+</main>
+</div>
+</body>
+</html>

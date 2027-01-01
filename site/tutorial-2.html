@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2. Count words - Mylo</title>
+<meta name="description" content="Read a text file with Mylo and find its most common words, using arrays, maps and structs.">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<div class="site">
+<div class="to-menu"><a href="index.html"><img src="img/mylo.svg" alt="Mylo" width="713" height="263"></a> <a href="#menu">Menu</a></div>
+<nav id="menu">
+    <a href="index.html"><img src="img/mylo.svg" alt="Mylo" width="713" height="263"></a>
+    <p>Start</p>
+    <ul>
+        <li><a href="download.html">Download</a></li>
+        <li><a href="tutorial-1.html">1. First steps</a></li>
+        <li><a href="tutorial-2.html">2. Count words</a></li>
+        <li><a href="tutorial-3.html">3. Make Pong</a></li>
+        <li><a href="tutorial-4.html">4. Plot data</a></li>
+        <li><a href="tutorial-5.html">5. Call C</a></li>
+    </ul>
+    <p>Reference</p>
+    <ul>
+        <li><a href="language.html">Language</a></li>
+        <li><a href="stdlib.html">Standard library</a></li>
+        <li><a href="c.html">Using C</a></li>
+        <li><a href="tools.html">Tools</a></li>
+    </ul>
+    <p>Modules</p>
+    <ul>
+        <li><a href="modules.html">Overview</a></li>
+        <li><a href="pixel-window.html">PixelWindow</a></li>
+        <li><a href="plot.html">Plotting</a></li>
+        <li><a href="raylib.html">raylib</a></li>
+        <li><a href="gtk.html">GTK</a></li>
+    </ul>
+    <p>More</p>
+    <ul>
+        <li><a href="examples.html">Examples</a></li>
+        <li><a href="https://github.com/bl1tmaps/mylo-lang">GitHub</a></li>
+    </ul>
+</nav>
+<main id="main">
+<h1>Count words</h1>
+<p class="lead">Read a file, find its most common words, and save a report.</p>
+<p>This uses arrays, maps and structs. Each step adds to <code>words.mylo</code>, so put each block under the last one.</p>
+<h2 id="file"><a href="#file">Make a file to read</a></h2>
+<pre class="mylo" data-name="words.mylo"><code>write_file("story.txt", "the dog saw the cat\nthe cat saw the dog\nthe dog sat\n", "w")</code></pre>
+<p><code>"w"</code> replaces the file. Use <code>"a"</code> to add to the end.</p>
+<h2 id="read"><a href="#read">Read it</a></h2>
+<p><code>read_lines</code> returns an array with a string for each line.</p>
+<pre class="mylo" data-name="words.mylo" data-add><code>lines: string[] = read_lines("story.txt")
+print(f"{len(lines)} lines")</code></pre>
+<pre class="out"><code>3 lines</code></pre>
+<p>A file that doesn't exist gives an empty array, not an error.</p>
+<h2 id="map"><a href="#map">Count with a map</a></h2>
+<p>A map looks values up by name. This one holds a count for each word.</p>
+<pre class="mylo" data-name="words.mylo" data-add><code>counts: map = {}
+for (line in lines) {
+    for (word in split(line, " ")) {
+        if (contains(counts, word)) {
+            counts[word] = counts[word] + 1
+        } else {
+            counts[word] = 1
+        }
+    }
+}
+print(counts)</code></pre>
+<pre class="out"><code>3 lines
+{the: 5, dog: 3, saw: 2, cat: 2, sat: 1}</code></pre>
+<h2 id="sort"><a href="#sort">Keep the results in order</a></h2>
+<p>Maps aren't sorted. Put each word and count in a struct, then sort an array of them.</p>
+<p>This is a selection sort: find the biggest left, and swap it to the front.</p>
+<pre class="mylo" data-name="words.mylo" data-add><code>struct Entry {
+    word: string,
+    count: i32
+}
+
+entries: Entry[] = []
+for (word in counts) {
+    entries = entries + [{word=word, count=counts[word]}]
+}
+
+fn sort(list: Entry[]) {
+    for (i in 0...len(list) - 1) {
+        best: i32 = i
+        for (j in i...len(list) - 1) {
+            a: Entry = list[j]
+            b: Entry = list[best]
+            if (a.count &gt; b.count) { best = j }
+        }
+        swap: Entry = list[i]
+        list[i] = list[best]
+        list[best] = swap
+    }
+}
+
+sort(entries)</code></pre>
+<pre class="out"><code>3 lines
+{the: 5, dog: 3, saw: 2, cat: 2, sat: 1}</code></pre>
+<p><code>0...5</code> counts from 0 to 5 and <strong>includes</strong> the 5. That's why the loops stop at <code>len(list) - 1</code>.</p>
+<p>Arrays are passed by reference, so <code>sort</code> changes the one you give it.</p>
+<h2 id="report"><a href="#report">Print and save a report</a></h2>
+<pre class="mylo" data-name="words.mylo" data-add><code>report: string = ""
+for (entry: Entry in entries[0:2]) {
+    report = report + f"{entry.count} {entry.word}\n"
+}
+print(report)
+write_file("report.txt", report, "w")</code></pre>
+<pre class="out"><code>3 lines
+{the: 5, dog: 3, saw: 2, cat: 2, sat: 1}
+5 the
+3 dog
+2 saw</code></pre>
+<p><code>entries[0:2]</code> is the first three entries. Slices include both ends too.</p>
+<p>To use your own file, change the <code>read_lines</code> line to ask for its name:</p>
+<pre class="mylo" data-name="ask.mylo"><code>lines: string[] = read_lines(input("File? "))
+print(f"{len(lines)} lines")</code></pre>
+<pre class="out"><code>File? <kbd>story.txt
+</kbd>3 lines</code></pre>
+<p>Next: <a href="tutorial-3.html">make Pong</a>.</p>
+<footer>
+<div class="dog" role="img" aria-label="A very long sausage dog"><i></i><i></i><i></i></div>
+<p>Mylo is <a href="https://github.com/bl1tmaps/mylo-lang/blob/main/LICENSE.txt">MIT licensed</a>. Something wrong? <a href="https://github.com/bl1tmaps/mylo-lang/issues">Open an issue</a>.</p>
+</footer>
+</main>
+</div>
+</body>
+</html>

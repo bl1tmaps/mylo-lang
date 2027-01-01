@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4. Plot data - Mylo</title>
+<meta name="description" content="Draw line plots, histograms and 3D surfaces with Mylo&#x27;s plotting module.">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<div class="site">
+<div class="to-menu"><a href="index.html"><img src="img/mylo.svg" alt="Mylo" width="713" height="263"></a> <a href="#menu">Menu</a></div>
+<nav id="menu">
+    <a href="index.html"><img src="img/mylo.svg" alt="Mylo" width="713" height="263"></a>
+    <p>Start</p>
+    <ul>
+        <li><a href="download.html">Download</a></li>
+        <li><a href="tutorial-1.html">1. First steps</a></li>
+        <li><a href="tutorial-2.html">2. Count words</a></li>
+        <li><a href="tutorial-3.html">3. Make Pong</a></li>
+        <li><a href="tutorial-4.html">4. Plot data</a></li>
+        <li><a href="tutorial-5.html">5. Call C</a></li>
+    </ul>
+    <p>Reference</p>
+    <ul>
+        <li><a href="language.html">Language</a></li>
+        <li><a href="stdlib.html">Standard library</a></li>
+        <li><a href="c.html">Using C</a></li>
+        <li><a href="tools.html">Tools</a></li>
+    </ul>
+    <p>Modules</p>
+    <ul>
+        <li><a href="modules.html">Overview</a></li>
+        <li><a href="pixel-window.html">PixelWindow</a></li>
+        <li><a href="plot.html">Plotting</a></li>
+        <li><a href="raylib.html">raylib</a></li>
+        <li><a href="gtk.html">GTK</a></li>
+    </ul>
+    <p>More</p>
+    <ul>
+        <li><a href="examples.html">Examples</a></li>
+        <li><a href="https://github.com/bl1tmaps/mylo-lang">GitHub</a></li>
+    </ul>
+</nav>
+<main id="main">
+<h1>Plot data</h1>
+<p class="lead">Draw a line, a histogram and a surface, and save them as pictures.</p>
+<p class="note">Plotting is in releases after 0.4.1. With an older one, <a href="download.html#source">build from source</a>.</p>
+<h2 id="line"><a href="#line">Draw a line</a></h2>
+<p><code>linspace(0, 10, 200)</code> makes 200 numbers from 0 to 10. <code>Plot::sin</code> takes the sine of each.</p>
+<pre class="mylo" data-name="wave.mylo" data-img="img/tutorial-line.png"><code>import native "plot.mylo"
+
+x: f64[] = Plot::linspace(0, 10, 200)
+
+f: Plot::Figure = Plot::figure(640, 400)
+f.plot(x, Plot::sin(x), "b-")
+f.title("A sine wave")
+f.xlabel("Time (s)")
+f.show()</code></pre>
+<figure><img src="img/tutorial-line.png" alt="A blue sine wave titled A sine wave, from 0 to 10 seconds" width="1280" height="800" loading="lazy"></figure>
+<p><code>show</code> opens a window and waits for you to close it. Drag to move, scroll to zoom, and press <code>S</code> to save.</p>
+<p><code>"b-"</code> is a blue line. <code>"r--o"</code> is a red dashed line with circles. Use <code>""</code> for the usual style.</p>
+<h2 id="compare"><a href="#compare">Compare two things</a></h2>
+<p>Plot again on the same figure, and each line gets its own colour. <code>label</code> names the last one drawn, for the legend.</p>
+<pre class="mylo" data-name="compare.mylo" data-img="img/tutorial-compare.png"><code>import native "plot.mylo"
+
+hours: f64[] = [0, 4, 8, 12, 16, 20, 24]
+
+f: Plot::Figure = Plot::figure(640, 400)
+f.plot(hours, [11, 9, 13, 19, 21, 16, 12], "-o")
+f.label("Monday")
+f.plot(hours, [12, 11, 12, 15, 16, 14, 12], "-s")
+f.label("Tuesday")
+f.xstep(6)
+f.ylabel("Temperature (°C)")
+f.grid(true)
+f.show()</code></pre>
+<figure><img src="img/tutorial-compare.png" alt="Two days of temperatures, with a tick every 6 hours and a legend" width="1280" height="800" loading="lazy"></figure>
+<p><code>xstep(6)</code> puts a tick every 6 hours. Without it, Mylo picks a round step that fits.</p>
+<h2 id="histogram"><a href="#histogram">See how values spread</a></h2>
+<p><code>randn(2000)</code> makes 2000 random numbers around 0. The empty <code>[]</code> lets Mylo choose the bins.</p>
+<pre class="mylo" data-name="spread.mylo" data-img="img/tutorial-hist.png"><code>import native "plot.mylo"
+
+seed(7)
+heights: f64[] = Plot::randn(2000) * 7 + 170
+
+f: Plot::Figure = Plot::figure(640, 400)
+f.hist(heights, [])
+f.vline(170, "k--")
+f.xlabel("Height (cm)")
+f.ylabel("People")
+f.show()</code></pre>
+<figure><img src="img/tutorial-hist.png" alt="A bell-shaped histogram of heights with a dashed line at 170" width="1280" height="800" loading="lazy"></figure>
+<p>Maths works on whole arrays: <code>* 7 + 170</code> changes every number.</p>
+<h2 id="surface"><a href="#surface">Draw a surface</a></h2>
+<p>Write the height as a function of <code>x</code> and <code>y</code>. <code>evaluate</code> calls it for every point of a grid.</p>
+<pre class="mylo" data-name="hill.mylo" data-img="img/tutorial-surface.png"><code>import native "plot.mylo"
+
+fn hill(x: f64, y: f64) -&gt; f64 {
+    ret Plot::exp(0 - x * x - y * y) * (1 + x)
+}
+
+side: f64[] = Plot::linspace(-3, 3, 41)
+
+f: Plot::Figure = Plot::figure(640, 480)
+f.surf(side, side, Plot::evaluate(side, side, "hill"))
+f.colorbar("Height")
+f.show()</code></pre>
+<figure><img src="img/tutorial-surface.png" alt="A 3D hill coloured from purple to yellow by height" width="1280" height="960" loading="lazy"></figure>
+<p>Drag it to turn it.</p>
+<h2 id="save"><a href="#save">Save a picture</a></h2>
+<pre class="mylo" data-name="save.mylo"><code>import native "plot.mylo"
+
+f: Plot::Figure = Plot::figure(640, 400)
+f.bar(["Mon", "Tue", "Wed"], [3, 7, 5])
+if (f.save("week.png")) {
+    print("Saved")
+}</code></pre>
+<pre class="out"><code>Saved</code></pre>
+<p>The file is twice the figure's size, so it stays sharp.</p>
+<p>Everything else is in the <a href="plot.html">plotting reference</a>.</p>
+<p>Next: <a href="tutorial-5.html">call C</a>.</p>
+<footer>
+<div class="dog" role="img" aria-label="A very long sausage dog"><i></i><i></i><i></i></div>
+<p>Mylo is <a href="https://github.com/bl1tmaps/mylo-lang/blob/main/LICENSE.txt">MIT licensed</a>. Something wrong? <a href="https://github.com/bl1tmaps/mylo-lang/issues">Open an issue</a>.</p>
+</footer>
+</main>
+</div>
+</body>
+</html>

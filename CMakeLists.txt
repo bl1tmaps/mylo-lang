@@ -145,6 +145,12 @@ if(MODULES)
     target_link_libraries(mylo mylo_plot)
   endif()
 
+  # Runs every example on the website. They use the modules, and one needs port 8080.
+  if(Python3_Interpreter_FOUND)
+    add_test(NAME website COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_site.py $<TARGET_FILE:mylo>)
+    set_tests_properties(website PROPERTIES RUN_SERIAL ON TIMEOUT 900)
+  endif()
+
   # MyloEdit: the IDE's script editor on its own. It shares the IDE's editor sources, and uses
   # the raylib that the raylib module fetched, so it builds even with MYLO_BUILD_IDE off.
   if(TARGET raylib)

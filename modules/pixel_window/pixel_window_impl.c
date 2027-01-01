@@ -1,3 +1,6 @@
+#include <stdio.h>
+#include <stdlib.h>
+
 #define PIXEL_WINDOW_IMPLEMENTATION
 #include "pixel_window.h"
 
@@ -49,7 +52,31 @@ PW_EXPORT bool pw_is_key_pressed(PixelWindow* win, int key) {
 
 static PixelWindow* s_pw_window_table[64] = {0};
 
+// For tests: MYLO_PW_FRAMES=100 runs a program for 100 frames without opening a window, and
+// MYLO_PW_SAVE=frame.ppm then saves the last one.
+static struct { bool on; int left, width, height; } s_headless;
+
+static bool pw_start_headless(int width, int height) {
+    const char* frames = getenv("MYLO_PW_FRAMES");
+    if (!frames || !*frames) return false;
+    s_headless.on = true;
+    s_headless.left = atoi(frames);
+    s_headless.width = width;
+    s_headless.height = height;
+    return true;
+}
+
+static void pw_save_frame(const uint8_t* rgb) {
+    const char* path = getenv("MYLO_PW_SAVE");
+    FILE* out = path && *path && rgb ? fopen(path, "wb") : NULL;
+    if (!out) return;
+    fprintf(out, "P6\n%d %d\n255\n", s_headless.width, s_headless.height);
+    fwrite(rgb, 3, (size_t)s_headless.width * s_headless.height, out);
+    fclose(out);
+}
+
 static PixelWindow* pw_resolve_handle(int handle) {
+    if (s_headless.on) return NULL;
     if (handle > 0 && handle < 64 && s_pw_window_table[handle]) {
         return s_pw_window_table[handle];
     }
@@ -57,6 +84,7 @@ static PixelWindow* pw_resolve_handle(int handle) {
 }
 
 PW_EXPORT int pw_create_window_id(int width, int height, const char* title, bool resizable) {
+    if (pw_start_headless(width, height)) return 1;
     PixelWindow* win = pw_create_window(width, height, title, resizable);
     if (!win) return 0;
     for (int i = 1; i < 64; i++) {
@@ -69,11 +97,13 @@ PW_EXPORT int pw_create_window_id(int width, int height, const char* title, bool
 }
 
 PW_EXPORT bool pw_process_events_id(int handle) {
+    if (s_headless.on) return s_headless.left-- > 0;
     PixelWindow* win = pw_resolve_handle(handle);
     return win ? pw_process_events(win) : false;
 }
 
 PW_EXPORT void pw_update_window_id(int handle, const uint8_t* rgb_buffer) {
+    if (s_headless.on && s_headless.left == 0) pw_save_frame(rgb_buffer);
     PixelWindow* win = pw_resolve_handle(handle);
     if (win) pw_update_window(win, rgb_buffer);
 }
@@ -95,6 +125,7 @@ PW_EXPORT int pw_fit_percent(int width, int height) {
 }
 
 PW_EXPORT void pw_destroy_window_id(int handle) {
+    if (s_headless.on) return;
     if (handle > 0 && handle < 64 && s_pw_window_table[handle]) {
         pw_destroy_window(s_pw_window_table[handle]);
         s_pw_window_table[handle] = NULL;

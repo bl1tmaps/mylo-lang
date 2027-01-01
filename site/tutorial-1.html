@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1. First steps - Mylo</title>
+<meta name="description" content="Write and run your first Mylo program: a number guessing game.">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<div class="site">
+<div class="to-menu"><a href="index.html"><img src="img/mylo.svg" alt="Mylo" width="713" height="263"></a> <a href="#menu">Menu</a></div>
+<nav id="menu">
+    <a href="index.html"><img src="img/mylo.svg" alt="Mylo" width="713" height="263"></a>
+    <p>Start</p>
+    <ul>
+        <li><a href="download.html">Download</a></li>
+        <li><a href="tutorial-1.html">1. First steps</a></li>
+        <li><a href="tutorial-2.html">2. Count words</a></li>
+        <li><a href="tutorial-3.html">3. Make Pong</a></li>
+        <li><a href="tutorial-4.html">4. Plot data</a></li>
+        <li><a href="tutorial-5.html">5. Call C</a></li>
+    </ul>
+    <p>Reference</p>
+    <ul>
+        <li><a href="language.html">Language</a></li>
+        <li><a href="stdlib.html">Standard library</a></li>
+        <li><a href="c.html">Using C</a></li>
+        <li><a href="tools.html">Tools</a></li>
+    </ul>
+    <p>Modules</p>
+    <ul>
+        <li><a href="modules.html">Overview</a></li>
+        <li><a href="pixel-window.html">PixelWindow</a></li>
+        <li><a href="plot.html">Plotting</a></li>
+        <li><a href="raylib.html">raylib</a></li>
+        <li><a href="gtk.html">GTK</a></li>
+    </ul>
+    <p>More</p>
+    <ul>
+        <li><a href="examples.html">Examples</a></li>
+        <li><a href="https://github.com/bl1tmaps/mylo-lang">GitHub</a></li>
+    </ul>
+</nav>
+<main id="main">
+<h1>First steps</h1>
+<p class="lead">Write a number guessing game, and learn most of the language on the way.</p>
+<p>You need <a href="download.html">Mylo</a> and a text editor.</p>
+<h2 id="say-hello"><a href="#say-hello">Say hello</a></h2>
+<p>Save this as <code>hello.mylo</code>:</p>
+<pre class="mylo" data-name="hello.mylo"><code>print("Hello")</code></pre>
+<pre class="out"><code>Hello</code></pre>
+<p>Then run it from the same folder:</p>
+<pre class="sh" data-test><code>mylo hello.mylo</code></pre>
+<pre class="out"><code>Hello</code></pre>
+<p>If your shell can't find <code>mylo</code>, <a href="download.html#path">add it to your PATH</a> or type its full path.</p>
+<h2 id="name-some-values"><a href="#name-some-values">Name some values</a></h2>
+<p>A variable has a name, a type and a value. Here <code>i32</code> is a whole number.</p>
+<pre class="mylo"><code>secret: i32 = 37
+name: string = "Ada"
+print(f"{name}, the secret is {secret}")</code></pre>
+<pre class="out"><code>Ada, the secret is 37</code></pre>
+<p>Put <code>f</code> before a string, and anything in <code>{ }</code> is replaced by its value.</p>
+<p>To change a variable, leave out the type:</p>
+<pre class="mylo"><code>lives: i32 = 3
+lives = lives - 1
+print(lives)</code></pre>
+<pre class="out"><code>2</code></pre>
+<h2 id="ask-a-question"><a href="#ask-a-question">Ask a question</a></h2>
+<p><code>input</code> shows a prompt and waits for a line. It gives you text, so <code>to_num</code> turns it into a number.</p>
+<pre class="mylo"><code>text: string = input("Your guess? ")
+guess: i32 = to_num(text)
+print(guess + 1)</code></pre>
+<pre class="out"><code>Your guess? <kbd>50
+</kbd>51</code></pre>
+<h2 id="choose-what-to-do"><a href="#choose-what-to-do">Choose what to do</a></h2>
+<pre class="mylo"><code>secret: i32 = 37
+guess: i32 = 50
+
+if (guess &lt; secret) {
+    print("Too low")
+} elif (guess &gt; secret) {
+    print("Too high")
+} else {
+    print("Yes!")
+}</code></pre>
+<pre class="out"><code>Too high</code></pre>
+<p>The round and curly brackets are always needed.</p>
+<h2 id="keep-asking"><a href="#keep-asking">Keep asking</a></h2>
+<p><code>forever</code> repeats until <code>break</code>. Save this as <code>guess.mylo</code>:</p>
+<pre class="mylo" data-name="guess.mylo"><code>secret: i32 = 37
+tries: i32 = 0
+
+forever {
+    guess: i32 = to_num(input("Your guess? "))
+    tries = tries + 1
+    if (guess == secret) {
+        break
+    }
+    if (guess &lt; secret) {
+        print("Too low")
+    } else {
+        print("Too high")
+    }
+}
+print(f"Yes! That took {tries} tries.")</code></pre>
+<pre class="out"><code>Your guess? <kbd>50
+</kbd>Too high
+Your guess? <kbd>25
+</kbd>Too low
+Your guess? <kbd>37
+</kbd>Yes! That took 3 tries.</code></pre>
+<h2 id="function"><a href="#function">Make it a function</a></h2>
+<p>A function takes values and returns one with <code>ret</code>. Write it above the code that uses it.</p>
+<pre class="mylo"><code>fn hint(guess: i32, secret: i32) -&gt; string {
+    if (guess &lt; secret) { ret "Too low" }
+    if (guess &gt; secret) { ret "Too high" }
+    ret "Yes!"
+}
+
+print(hint(50, 37))
+print(hint(37, 37))</code></pre>
+<pre class="out"><code>Too high
+Yes!</code></pre>
+<h2 id="random"><a href="#random">Pick a random number</a></h2>
+<p><code>rand()</code> gives a number from 0 to 1. Seed it from the clock, or you get the same numbers every run.</p>
+<pre class="mylo"><code>seed(clock() * 1000)
+secret: i32 = floor(rand() * 99) + 1
+print(secret &gt;= 1 &amp;&amp; secret &lt;= 100)</code></pre>
+<pre class="out"><code>1</code></pre>
+<p>Put those first two lines in <code>guess.mylo</code> in place of <code>secret: i32 = 37</code>, and the game is done.</p>
+<p class="note"><code>print</code> shows true as <code>1</code> and false as <code>0</code>.</p>
+<p>Next: <a href="tutorial-2.html">count the words in a file</a>.</p>
+<footer>
+<div class="dog" role="img" aria-label="A very long sausage dog"><i></i><i></i><i></i></div>
+<p>Mylo is <a href="https://github.com/bl1tmaps/mylo-lang/blob/main/LICENSE.txt">MIT licensed</a>. Something wrong? <a href="https://github.com/bl1tmaps/mylo-lang/issues">Open an issue</a>.</p>
+</footer>
+</main>
+</div>
+</body>
+</html>

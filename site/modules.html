@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modules - Mylo</title>
+<meta name="description" content="The modules that come with Mylo: PixelWindow, plotting, raylib and GTK.">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<div class="site">
+<div class="to-menu"><a href="index.html"><img src="img/mylo.svg" alt="Mylo" width="713" height="263"></a> <a href="#menu">Menu</a></div>
+<nav id="menu">
+    <a href="index.html"><img src="img/mylo.svg" alt="Mylo" width="713" height="263"></a>
+    <p>Start</p>
+    <ul>
+        <li><a href="download.html">Download</a></li>
+        <li><a href="tutorial-1.html">1. First steps</a></li>
+        <li><a href="tutorial-2.html">2. Count words</a></li>
+        <li><a href="tutorial-3.html">3. Make Pong</a></li>
+        <li><a href="tutorial-4.html">4. Plot data</a></li>
+        <li><a href="tutorial-5.html">5. Call C</a></li>
+    </ul>
+    <p>Reference</p>
+    <ul>
+        <li><a href="language.html">Language</a></li>
+        <li><a href="stdlib.html">Standard library</a></li>
+        <li><a href="c.html">Using C</a></li>
+        <li><a href="tools.html">Tools</a></li>
+    </ul>
+    <p>Modules</p>
+    <ul>
+        <li><a href="modules.html">Overview</a></li>
+        <li><a href="pixel-window.html">PixelWindow</a></li>
+        <li><a href="plot.html">Plotting</a></li>
+        <li><a href="raylib.html">raylib</a></li>
+        <li><a href="gtk.html">GTK</a></li>
+    </ul>
+    <p>More</p>
+    <ul>
+        <li><a href="examples.html">Examples</a></li>
+        <li><a href="https://github.com/bl1tmaps/mylo-lang">GitHub</a></li>
+    </ul>
+</nav>
+<main id="main">
+<h1>Modules</h1>
+<p class="lead">Four modules come with Mylo. They're in the download, with nothing to install.</p>
+<div class="wide"><table>
+<tr><th>Module</th><th>For</th><th>Import</th></tr>
+<tr><td><a href="pixel-window.html">PixelWindow</a></td><td>Games and pixels, in a window</td><td><code>pixel_window.mylo</code></td></tr>
+<tr><td><a href="plot.html">Plotting</a></td><td>Charts, images, surfaces and volumes</td><td><code>plot.mylo</code></td></tr>
+<tr><td><a href="raylib.html">raylib</a></td><td>Graphics drawn by the graphics card</td><td><code>raylib_binding.mylo</code></td></tr>
+<tr><td><a href="gtk.html">GTK</a></td><td>Buttons and text boxes, on Linux</td><td><code>gtk_bridge.mylo</code></td></tr>
+</table></div>
+<h2 id="use"><a href="#use">Use one</a></h2>
+<pre class="mylo" data-img="img/modules-hello.png"><code>import native "pixel_window.mylo"
+
+win: i32 = PW::create_window(320, 120, "Hello", false)
+pixels: u8[] = PW::create_buffer(320, 120)
+
+for (PW::process_events(win)) {
+    PW::clear_buffer(pixels, 320, 120, 19, 47, 87)
+    PW::draw_text(pixels, 320, 120, "Hello", 80, 44, 32, 118, 187, 221)
+    PW::update_window(win, pixels)
+    sleep(16)
+}</code></pre>
+<figure><img src="img/modules-hello.png" alt="A dark blue window with Hello in pale blue pixel letters" width="320" height="120"></figure>
+<p>You only need the file name. Mylo looks in the <code>modules</code> folder beside it.</p>
+<h2 id="choose"><a href="#choose">Which to choose</a></h2>
+<p>Start with <strong>PixelWindow</strong>. It's small, and works the same everywhere.</p>
+<p>Choose <strong>raylib</strong> when you need a lot on screen, as it uses the graphics card.</p>
+<h2 id="problems"><a href="#problems">If a module won't load</a></h2>
+<div class="wide"><table>
+<tr><th>Message</th><th>What to do</th></tr>
+<tr><td><code>Cannot find native import</code></td><td>Keep <code>mylo</code> and <code>modules</code> in the same folder</td></tr>
+<tr><td><code>Could not load native binary</code></td><td>You built Mylo without modules. Build again with <code>-DMODULES=ON</code></td></tr>
+</table></div>
+<h2 id="write"><a href="#write">Write your own</a></h2>
+<p>A module is a Mylo script with C in it. The <a href="tutorial-5.html#module">C tutorial</a> makes one in ten lines.</p>
+<footer>
+<div class="dog" role="img" aria-label="A very long sausage dog"><i></i><i></i><i></i></div>
+<p>Mylo is <a href="https://github.com/bl1tmaps/mylo-lang/blob/main/LICENSE.txt">MIT licensed</a>. Something wrong? <a href="https://github.com/bl1tmaps/mylo-lang/issues">Open an issue</a>.</p>
+</footer>
+</main>
+</div>
+</body>
+</html>

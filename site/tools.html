@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tools - Mylo</title>
+<meta name="description" content="Mylo&#x27;s command line, debugger, REPL, IDE, editor support and VM settings.">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<div class="site">
+<div class="to-menu"><a href="index.html"><img src="img/mylo.svg" alt="Mylo" width="713" height="263"></a> <a href="#menu">Menu</a></div>
+<nav id="menu">
+    <a href="index.html"><img src="img/mylo.svg" alt="Mylo" width="713" height="263"></a>
+    <p>Start</p>
+    <ul>
+        <li><a href="download.html">Download</a></li>
+        <li><a href="tutorial-1.html">1. First steps</a></li>
+        <li><a href="tutorial-2.html">2. Count words</a></li>
+        <li><a href="tutorial-3.html">3. Make Pong</a></li>
+        <li><a href="tutorial-4.html">4. Plot data</a></li>
+        <li><a href="tutorial-5.html">5. Call C</a></li>
+    </ul>
+    <p>Reference</p>
+    <ul>
+        <li><a href="language.html">Language</a></li>
+        <li><a href="stdlib.html">Standard library</a></li>
+        <li><a href="c.html">Using C</a></li>
+        <li><a href="tools.html">Tools</a></li>
+    </ul>
+    <p>Modules</p>
+    <ul>
+        <li><a href="modules.html">Overview</a></li>
+        <li><a href="pixel-window.html">PixelWindow</a></li>
+        <li><a href="plot.html">Plotting</a></li>
+        <li><a href="raylib.html">raylib</a></li>
+        <li><a href="gtk.html">GTK</a></li>
+    </ul>
+    <p>More</p>
+    <ul>
+        <li><a href="examples.html">Examples</a></li>
+        <li><a href="https://github.com/bl1tmaps/mylo-lang">GitHub</a></li>
+    </ul>
+</nav>
+<main id="main">
+<h1>Tools</h1>
+<ul class="contents">
+    <li><a href="#commands">Command line</a></li>
+    <li><a href="#repl">Try things out</a></li>
+    <li><a href="#bundle">Make a program to share</a></li>
+    <li><a href="#ide">Mylo IDE</a></li>
+    <li><a href="#debugger">Terminal debugger</a></li>
+    <li><a href="#editors">Other editors</a></li>
+    <li><a href="#settings">Settings</a></li>
+</ul>
+<h2 id="commands"><a href="#commands">Command line</a></h2>
+<pre class="sh" data-notest="a pattern, not a command"><code>mylo [options] script.mylo</code></pre>
+<div class="wide"><table>
+<tr><th>Option</th><th></th></tr>
+<tr><td><code>--repl</code></td><td><a href="#repl">Type code and see results</a></td></tr>
+<tr><td><code>--db</code></td><td><a href="#debugger">Step through a script</a> in the terminal</td></tr>
+<tr><td><code>--bundle</code></td><td><a href="#bundle">Make a program</a>, with no compiler</td></tr>
+<tr><td><code>--build</code></td><td>Write <code>out.c</code>, to <a href="c.html#build">compile into a program</a></td></tr>
+<tr><td><code>--bind</code></td><td>Write C for a <a href="c.html#bind">native module</a></td></tr>
+<tr><td><code>--dump</code></td><td>Show the bytecode, then run</td></tr>
+<tr><td><code>--trace</code></td><td>Print each instruction as it runs</td></tr>
+<tr><td><code>-X name=value</code></td><td>Change a <a href="#settings">setting</a> for this run</td></tr>
+<tr><td><code>--print-config</code></td><td>Show the settings in use, and where they came from</td></tr>
+<tr><td><code>--unbuffered</code></td><td>Print straight away, for other programs to read</td></tr>
+<tr><td><code>--version</code>, <code>--help</code></td><td></td></tr>
+</table></div>
+<p>Scripts can't read command line arguments. Use <code>input</code> or a file.</p>
+<h2 id="repl"><a href="#repl">Try things out</a></h2>
+<pre class="sh" data-notest="interactive"><code>mylo --repl</code></pre>
+<pre class="text"><code>&gt; n: i32[] = [0...5]
+&gt; print(n * 2)
+[0, 2, 4, 6, 8, 10]
+&gt; exit</code></pre>
+<p>Use <code>print</code> to see a value.</p>
+<h2 id="bundle"><a href="#bundle">Make a program to share</a></h2>
+<p><code>--bundle</code> puts your script and the VM in one file. You don't need a compiler, and the other person doesn't need Mylo.</p>
+<pre class="mylo" data-name="hello.mylo"><code>print("Hello")</code></pre>
+<pre class="out"><code>Hello</code></pre>
+<pre class="sh" data-test><code>mylo --bundle hello.mylo &gt; bundle.log
+./mylo_exe</code></pre>
+<pre class="out"><code>Hello</code></pre>
+<p>The file is always called <code>mylo_exe</code>. On Windows, rename it to end in <code>.exe</code>. If the script uses <a href="modules.html">modules</a>, send their <code>.so</code> or <code>.dll</code> files with it.</p>
+<h2 id="ide"><a href="#ide">Mylo IDE</a></h2>
+<figure><img src="img/ide.png" alt="Mylo IDE paused on a line, with variables, the call stack and memory use" width="1400" height="860"></figure>
+<pre class="sh" data-notest="opens a window"><code>mylo-ide script.mylo</code></pre>
+<p>Click beside a line number to set a breakpoint, then press F5.</p>
+<div class="wide"><table>
+<tr><th>Key</th><th></th></tr>
+<tr><td>F5</td><td>Debug, or carry on</td></tr>
+<tr><td>Ctrl+F5</td><td>Run without the debugger</td></tr>
+<tr><td>Shift+F5</td><td>Stop</td></tr>
+<tr><td>F9</td><td>Set or clear a breakpoint</td></tr>
+<tr><td>F10, F11, Shift+F11</td><td>Step over, into, out</td></tr>
+<tr><td>Ctrl+=, Ctrl+-</td><td>Text size</td></tr>
+</table></div>
+<p>If everything is too small, set <strong>Interface scale</strong> in <strong>File > Settings</strong>.</p>
+<p>The <a href="https://github.com/bl1tmaps/mylo-lang/blob/main/docs/ide.md">IDE guide</a> covers each panel.</p>
+<h2 id="debugger"><a href="#debugger">Terminal debugger</a></h2>
+<p><code>mylo --db script.mylo</code> stops at the first line and waits for a command:</p>
+<div class="wide"><table>
+<tr><th>Command</th><th></th></tr>
+<tr><td><code>n</code></td><td>Next line</td></tr>
+<tr><td><code>s</code></td><td>One instruction</td></tr>
+<tr><td><code>b 12</code></td><td>Breakpoint on line 12</td></tr>
+<tr><td><code>c</code></td><td>Carry on</td></tr>
+<tr><td><code>p name</code></td><td>Print a variable</td></tr>
+<tr><td><code>set name 5</code></td><td>Change a variable</td></tr>
+<tr><td><code>q</code></td><td>Quit</td></tr>
+</table></div>
+<p>To stop at one place in any debugger, write <code>debugger</code> on a line of your script.</p>
+<h2 id="editors"><a href="#editors">Other editors</a></h2>
+<ul>
+    <li><strong>VS Code:</strong> colours, completion and debugging. <a href="https://github.com/bl1tmaps/mylo-lang/blob/main/editors/mylo-vscode/INSTALL.md">How to install it</a></li>
+    <li><strong>Vim and Neovim:</strong> colours and completion. <a href="https://github.com/bl1tmaps/mylo-lang/blob/main/editors/vim/README.md">How to install it</a></li>
+    <li><strong>Others:</strong> <code>mylo-lsp</code> is a language server, and <code>mylo --dap</code> a debug adapter.</li>
+</ul>
+<h2 id="settings"><a href="#settings">Settings</a></h2>
+<p>When a program hits a limit, the error names the setting to raise:</p>
+<pre class="mylo" data-fails><code>fn forever_down(n: i32) -&gt; i32 { ret forever_down(n + 1) }
+forever_down(0)</code></pre>
+<pre class="out"><code>Stack overflow (stack_size = 2048). Raise it in mylovm.conf or with -X stack_size=&lt;value&gt;.</code></pre>
+<p>Set it for one run:</p>
+<pre class="sh" data-test><code>mylo -X stack_size=64k hello.mylo</code></pre>
+<pre class="out"><code>Hello</code></pre>
+<p>Or for good, in a file called <code>mylovm.conf</code> beside your script:</p>
+<pre class="text"><code># k means x1024, m means x1024x1024
+stack_size = 64k
+max_strings = 100k</code></pre>
+<div class="wide"><table>
+<tr><th>Setting</th><th>Default</th><th>Raise it when</th></tr>
+<tr><td><code>stack_size</code></td><td>2k</td><td>Functions call themselves very deeply</td></tr>
+<tr><td><code>max_strings</code></td><td>10000</td><td>You build many different strings. They're never freed</td></tr>
+<tr><td><code>max_string_length</code></td><td>1k</td><td>Long strings are being cut short</td></tr>
+<tr><td><code>heap_max</code></td><td>no limit</td><td>Set one to stop a runaway program using all your memory</td></tr>
+<tr><td><code>module_path</code></td><td>none</td><td>Imports live in other folders</td></tr>
+</table></div>
+<p><code>mylo --help-config</code> lists them all, and the <a href="https://github.com/bl1tmaps/mylo-lang/blob/main/docs/mylovm_conf.md">settings guide</a> explains them.</p>
+<footer>
+<div class="dog" role="img" aria-label="A very long sausage dog"><i></i><i></i><i></i></div>
+<p>Mylo is <a href="https://github.com/bl1tmaps/mylo-lang/blob/main/LICENSE.txt">MIT licensed</a>. Something wrong? <a href="https://github.com/bl1tmaps/mylo-lang/issues">Open an issue</a>.</p>
+</footer>
+</main>
+</div>
+</body>
+</html>
