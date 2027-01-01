@@ -2129,6 +2129,28 @@ inline TestOutput test_add_remove_errors() {
     });
 }
 
+inline TestOutput test_write_past_end() {
+    std::vector<TestOutput> results = {
+        run_source_test("a: i32[] = [1, 2]\na[1] = 5\na[-2] = 4\nprint(a)\n", "[4, 5]\n"),
+        run_source_test("a: array = [1, 2]\na[-1] = \"x\"\na[-1] += \"y\"\nprint(a)\n", "[1, \"xy\"]\n"),
+        run_source_test("m: map = {}\nfor (i in 1...40) { m[f\"{i}\"] = i }\nprint(len(m))\nprint(m[\"40\"])\n", "40\n40\n"),
+        run_runtime_error_test("a: i32[] = [1]\na[0] = \"x\"\n", "Expected Number"),
+        run_runtime_error_test("s: string = \"abc\"\ns[0] = \"x\"\n", "Can't set an item of this"),
+        run_runtime_error_test("n: i32 = 5\nn[0] = 1\n", "Can't set an item of this"),
+        run_runtime_error_test("n: i32 = 5\nprint(n[0])\n", "Can't get an item of this"),
+    };
+    for (const char* array : {"[1, 2]", "[]", "b\"ab\""}) {
+        for (const char* type : {"array", "i32[]", "u8[]", "f64[]"}) {
+            for (const char* index : {"2", "5", "-3", "1000000000"}) {
+                if (array[0] == 'b' && type[0] != 'u') continue;
+                results.push_back(run_runtime_error_test(
+                    std::string("a: ") + type + " = " + array + "\na[" + index + "] = 9\n", "Index OOB"));
+            }
+        }
+    }
+    return all_of(results);
+}
+
 inline void test_generate_list() {
     ADD_TEST("Test Test", test_test);
     ADD_TEST("Test Print", test_hello_world);
@@ -2266,5 +2288,6 @@ inline void test_generate_list() {
     ADD_TEST("Test Short Circuit", test_short_circuit);
     ADD_TEST("Test Add And Remove Typed", test_add_remove_typed);
     ADD_TEST("Test Add And Remove Errors", test_add_remove_errors);
+    ADD_TEST("Test Write Past End", test_write_past_end);
 }
 #endif //MYLO_TEST_GENERATE_LIST_H

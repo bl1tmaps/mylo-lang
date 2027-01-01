@@ -1519,6 +1519,14 @@ static void exec_alloc_op(VM* vm, int op) {
 }
 
 
+// The position that an index means, counting from the end if it's negative.
+static int array_index(VM* vm, double key, int len) {
+    int idx = (int)key;
+    if (idx < 0) idx += len;
+    if (idx < 0 || idx >= len) RUNTIME_ERROR("Index OOB");
+    return idx;
+}
+
 static void exec_array_op(VM* vm, int op) {
     if (op == OP_ARR) {
         int count = vm->bytecode[vm->ip++];
@@ -1550,15 +1558,13 @@ static void exec_array_op(VM* vm, int op) {
             return;
         }
 
-        double* base = vm_resolve_ptr(vm, ptr);
+        double* base = pt == T_OBJ ? vm_resolve_ptr(vm, ptr) : NULL;
         int* types = vm_resolve_type(vm, ptr);
-        int type = (int)base[HEAP_OFFSET_TYPE];
+        int type = base ? (int)base[HEAP_OFFSET_TYPE] : 0;
+        if (!base || type >= 0) RUNTIME_ERROR("Can't get an item of this: it isn't an array, map or string");
 
         if (type <= TYPE_ARRAY && type != TYPE_MAP) {
-            int idx = (int)key;
-            int len = (int)base[HEAP_OFFSET_LEN];
-            if (idx < 0) idx += len;
-            if (idx < 0 || idx >= len) RUNTIME_ERROR("Index OOB");
+            int idx = array_index(vm, key, (int)base[HEAP_OFFSET_LEN]);
 
             if (type == TYPE_ARRAY) {
                 vm_push(vm, base[HEAP_HEADER_ARRAY+idx], types[HEAP_HEADER_ARRAY+idx]);
@@ -1620,19 +1626,15 @@ static void exec_array_op(VM* vm, int op) {
         CHECK_STACK(3);
         double val = vm_pop(vm); int vt = vm->stack_types[vm->sp+1];
         double key = vm_pop(vm); int kt = vm->stack_types[vm->sp+1];
-        double ptr = vm->stack[vm->sp];
-        double* base = vm_resolve_ptr(vm, ptr);
+        double ptr = vm_pop(vm); int pt = vm->stack_types[vm->sp+1];
+        double* base = pt == T_OBJ ? vm_resolve_ptr(vm, ptr) : NULL;
         int* types = vm_resolve_type(vm, ptr);
-        int type = (int)base[0];
-
-        vm_pop(vm);
+        int type = base ? (int)base[0] : 0;
+        if (!base || type >= 0) RUNTIME_ERROR("Can't set an item of this: it isn't an array or map");
 
         if (type == TYPE_ARRAY) {
-            int idx = (int)key;
+            int idx = array_index(vm, key, (int)base[HEAP_OFFSET_LEN]);
             base[2+idx] = val; types[2+idx] = vt;
-        } else if (type == TYPE_BYTES) {
-            unsigned char* b = (unsigned char*)&base[HEAP_HEADER_ARRAY];
-            b[(int)key] = (unsigned char)val;
         } else if (type == TYPE_MAP) {
             int cap = (int)base[1];
             int count = (int)base[2];
@@ -1651,6 +1653,10 @@ static void exec_array_op(VM* vm, int op) {
                 if (count >= cap) {
                     int new_cap = cap * 2;
                     double new_data_ptr = heap_alloc(vm, new_cap*2);
+                    // The allocation can move the arena, so look these up after it.
+                    base = vm_resolve_ptr(vm, ptr);
+                    data = vm_resolve_ptr(vm, data_ptr);
+                    data_types = vm_resolve_type(vm, data_ptr);
                     double* new_data = vm_resolve_ptr(vm, new_data_ptr);
                     int* new_types = vm_resolve_type(vm, new_data_ptr);
                     for(int i=0; i<count*2; i++) {
@@ -1669,7 +1675,10 @@ static void exec_array_op(VM* vm, int op) {
             }
         }
         else {
-             int idx = (int)key;
+             int idx = array_index(vm, key, (int)base[HEAP_OFFSET_LEN]);
+             // The items are packed numbers, so nothing else can go in.
+             if (vt == T_ENUM) val = (double)((unsigned long long)val & 0xFFFF);
+             else if (vt != T_NUM) RUNTIME_ERROR("Type Mismatch: Expected Number");
              char* data = (char*)&base[HEAP_HEADER_ARRAY];
              switch(type) {
                 case TYPE_U8:
@@ -1689,7 +1698,7 @@ static void exec_array_op(VM* vm, int op) {
                 default:              ((double*)data)[idx] = (double)val; break;
              }
         }
-        vm_push(vm, val, vt);
+        vm_push(vm, val, vt); // Popped by the statement.
     } else if (op == OP_MAP) {
         int cap = MAP_INITIAL_CAP;
         double map = heap_alloc(vm, 4);
