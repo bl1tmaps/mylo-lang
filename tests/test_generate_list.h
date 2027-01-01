@@ -94,6 +94,41 @@ inline TestOutput run_source_test(const std::string& src, const std::string& exp
     return output;
 }
 
+// Runs src, which must stop with an error that contains message. compile says which kind:
+// one from the compiler, before anything runs, or one from the running program.
+inline TestOutput run_message_test(const std::string& src, const std::string& message, bool compile) {
+    vm_init(&test_vm);
+    compiler_reset();
+    MyloConfig.print_to_memory = true;
+    MyloConfig.debug_mode = true; // Passes the whole message to the error callback.
+    bool compiled = false;
+    std::string got = "no error";
+    try {
+        parse(&test_vm, const_cast<char *>(src.c_str()));
+        compiled = true;
+        run_vm(&test_vm, false);
+    } catch (std::exception &e) {
+        got = e.what();
+    }
+    MyloConfig.debug_mode = false;
+    MyloConfig.print_to_memory = false;
+    vm_cleanup(&test_vm);
+    bool result = got.find(message) != std::string::npos && compiled == !compile;
+    return {result, "Expected '" + message + "' and got '" + got + "' from\n" + src};
+}
+inline TestOutput run_compile_error_test(const std::string& src, const std::string& message) {
+    return run_message_test(src, message, true);
+}
+inline TestOutput run_runtime_error_test(const std::string& src, const std::string& message) {
+    return run_message_test(src, message, false);
+}
+
+// The first failure, or a pass.
+inline TestOutput all_of(const std::vector<TestOutput>& results) {
+    for (auto &r : results) if (!r.result) return r;
+    return {true, ""};
+}
+
 inline TestOutput test_math_simple() {
     std::string src = """"
     "print((((5 + 2)*7)+1)/2)\n";
@@ -1939,6 +1974,25 @@ inline TestOutput test_array_element_branch_if_any_all() {
     return run_source_test(src, expected);
 }
 
+inline TestOutput test_string_loop() {
+    std::string loops =
+        "for (c in \"abc\") { print(c) }\n"
+        "for (i, c in \"hi\") { print(f\"{i}{c}\") }\n"
+        "for (c in \"\") { print(\"never\") }\n"
+        "for (c in \"xyz\") { if (c == \"y\") { continue } print(c) }\n";
+    return all_of({
+        run_source_test(loops, "a\nb\nc\n0h\n1i\nx\nz\n"),
+        run_source_test("fn f(s: string) {\n" + loops + "}\nf(\"\")\n", "a\nb\nc\n0h\n1i\nx\nz\n"),
+    });
+}
+
+inline TestOutput test_loop_over_wrong_type() {
+    return all_of({
+        run_runtime_error_test("for (i in 5) { }", "Can't loop over this"),
+        run_runtime_error_test("struct P { x: i32 }\np: P = {x=1}\nfor (i in p) { }", "Can't loop over this"),
+    });
+}
+
 inline void test_generate_list() {
     ADD_TEST("Test Test", test_test);
     ADD_TEST("Test Print", test_hello_world);
@@ -2064,5 +2118,7 @@ inline void test_generate_list() {
     ADD_TEST("Test Array Logical", test_array_element_boolean);
     ADD_TEST("Test Array Branch", test_array_element_branch);
     ADD_TEST("Test Array Any/All", test_array_element_branch_if_any_all);
+    ADD_TEST("Test String Loop", test_string_loop);
+    ADD_TEST("Test Loop Over Wrong Type", test_loop_over_wrong_type);
 }
 #endif //MYLO_TEST_GENERATE_LIST_H

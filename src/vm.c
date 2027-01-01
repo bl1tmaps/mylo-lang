@@ -1611,8 +1611,10 @@ static void exec_array_op(VM* vm, int op) {
             const char* s = vm->string_pool[(int)ptr];
             vm_push(vm, (double)strlen(s), T_NUM);
         } else {
-            double* base = vm_resolve_ptr(vm, ptr);
-            int type = (int)base[HEAP_OFFSET_TYPE];
+            double* base = pt == T_OBJ ? vm_resolve_ptr(vm, ptr) : NULL;
+            int type = base ? (int)base[HEAP_OFFSET_TYPE] : 0;
+            // Types from 0 up are structs.
+            if (!base || type >= 0) RUNTIME_ERROR("Can't loop over this: it isn't an array, map or string");
             if (type == TYPE_MAP) vm_push(vm, base[HEAP_OFFSET_COUNT], T_NUM);
             else vm_push(vm, base[HEAP_OFFSET_LEN], T_NUM);
         }
@@ -2198,6 +2200,16 @@ int vm_step(VM* vm, bool debug_trace) {
             double idx_val = vm_pop(vm);
             double obj_val = vm_pop(vm);
             int idx = (int)idx_val;
+
+            // A string gives its characters, one byte each, as indexing does.
+            if (vm->stack_types[vm->sp + 1] == T_STR) {
+                const char* s = vm_string(vm, (int)obj_val);
+                if (idx < 0 || idx >= (int)strlen(s)) RUNTIME_ERROR("Iterator OOB");
+                char ch[2] = { s[idx], '\0' };
+                if (op == OP_IT_KEY) vm_push(vm, (double)idx, T_NUM);
+                else vm_push(vm, (double)make_string(vm, ch), T_STR);
+                break;
+            }
 
             double* base = vm_resolve_ptr(vm, obj_val);
             int* types = vm_resolve_type(vm, obj_val);
