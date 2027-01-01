@@ -354,6 +354,37 @@ def case_imports_have_their_own_lines(folder):
         s.close()
 
 
+def case_lines_of_operators(folder):
+    """Stepping visits each line once, with the variables as the line before left them."""
+    path = write_script(folder, "main.mylo",
+                        "/* two\n   lines */\nn: i32 = 1\nn += 5\nn++\na: i32[] = [1, 2]\na[1] *= 4\n"
+                        "if (n == 7 &&\n    a[1] == 8) {\n  n--\n}\n"
+                        "for (c in \"hi\") {\n  n -= 1\n}\nprint(n)\n")
+    s = Session(path)
+    try:
+        s.start(breakpoints=[5, 10, 13], path=path)
+        seen = []
+        for expected in (5, 10, 13, 13):
+            s.wait_event("stopped")
+            frame = top_frame(s)[0]
+            assert frame["line"] == expected, (frame, expected)
+            value = s.request("evaluate", {"expression": "n", "frameId": frame["id"]})
+            seen.append(value["body"]["result"])
+            if expected == 5:
+                lines = []
+                for _ in range(4):
+                    s.request("next", {"threadId": 1})
+                    s.wait_event("stopped")
+                    lines.append(top_frame(s)[0]["line"])
+                assert lines == [6, 7, 8, 9], lines
+            s.request("continue", {"threadId": 1})
+        s.wait_event("terminated")
+        assert seen == ["6", "7", "6", "5"], seen
+        assert s.stdout_text() == "4\n", s.stdout_text()
+    finally:
+        s.close()
+
+
 def case_no_debug(folder):
     path = write_script(folder, "main.mylo", PROGRAM)
     s = Session(path)

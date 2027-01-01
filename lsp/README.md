@@ -8,7 +8,7 @@ Server Protocol.
 Building from the root of mylo-lang:
 
 ```bash
-gcc -o mylo-lsp lsp/mylo_lsp.c src/compiler.c src/vm.c src/utils.c src/debug_adapter.c src/mylolib.c -Isrc -lm
+gcc -o mylo-lsp lsp/mylo_lsp.c src/compiler.c src/vm.c src/utils.c src/debug_adapter.c src/mylolib.c src/vm_options.c -Isrc -lm
 ```
 
 This produces `mylo-lsp`

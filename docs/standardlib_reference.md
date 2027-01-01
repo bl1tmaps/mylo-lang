@@ -43,7 +43,7 @@ The Mylo Standard Library provides essential built-in functions for file I/O, ma
     + [`list(size: i32) -> any[]`](#listsize-i32---any)
     + [`range(start: f64, step: f64, stop: f64) -> f64[]`](#rangestart-f64-step-f64-stop-f64---f64)
     + [`add(array: any[], index: i32, value: any) -> any[]`](#addarray-any-index-i32-value-any---any)
-    + [`remove(collection: any, key: any) -> void`](#removecollection-any-key-any---void)
+    + [`remove(collection: any, key: any) -> any`](#removecollection-any-key-any---any)
     + [`min_list(list: f64[]) -> f64`](#min_listlist-f64---f64)
     + [`max_list(list: f64[]) -> f64`](#max_listlist-f64---f64)
     + [`for_list(array: any[], func_name: string) -> any[]`](#for_listarray-any-func_name-string---any)
@@ -504,7 +504,7 @@ r: f64[] = range(0.0, 2.0, 10.0) // [0, 2, 4, 6, 8, 10]
 <a name="addarray-any-index-i32-value-any---any"></a>
 ### `add(array: any[], index: i32, value: any) -> any[]`
 
-Inserts a value into an array at a specific index, shifting subsequent elements to the right. Returns a **new** array.
+Inserts a value into an array at a specific index, shifting subsequent elements to the right. Returns a **new** array of the same type.
 
 **Example:**
 ```javascript
@@ -514,10 +514,10 @@ weights = add(weights, 1, 15) // [10, 15, 20]
 
 ---
 
-<a name="removecollection-any-key-any---void"></a>
-### `remove(collection: any, key: any) -> void`
+<a name="removecollection-any-key-any---any"></a>
+### `remove(collection: any, key: any) -> any`
 
-Removes an element in-place:
+Removes an element in-place, and also returns the collection:
 * **Array**: Removes element at the numeric index `key`.
 * **Map**: Removes entry with string key `key`.
 
@@ -652,7 +652,7 @@ print(res) // [10, 15, 20]
 <a name="copyvalue-any---any"></a>
 ### `copy(value: any) -> any`
 
-Creates a deep copy of an object, array, or map.
+Creates a deep copy of an array, map or struct: everything inside it is copied too. Other values are returned as they are.
 
 ---
 
@@ -992,7 +992,7 @@ Mylo includes a built-in HTTP server and canvas visualizer (`http://localhost:80
 <a name="web_init---void"></a>
 ### `web_init() -> void`
 
-Initializes the background TCP web server on port 8080 and pauses execution until a web browser connects to `http://localhost:8080`.
+Initializes the background TCP web server on port 8080 and pauses execution until a web browser connects to `http://localhost:8080`. Only this computer can connect.
 
 ---
 

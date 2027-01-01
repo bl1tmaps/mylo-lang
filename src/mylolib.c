@@ -42,6 +42,8 @@
 #include <unistd.h>
 #endif
 
+#define RUNTIME_ERROR(fmt, ...) mylo_runtime_error(vm, fmt, ##__VA_ARGS__)
+
 // --- Worker Structure ---
 typedef struct {
   bool active;
@@ -102,10 +104,105 @@ void trim_newline(char *str) {
 }
 
 // Region functions were removed due to GC implementation.
+
+// --- copy() ---
+// What has been copied so far: each original and its copy, in order, and a hash table of them.
+typedef struct {
+  double *from, *to;
+  int count, capacity;
+  int *table; // Positions in from and to, or -1. Its size is a power of two.
+  int table_size;
+} CopyList;
+
+static int *copy_slot(CopyList *list, double from) {
+  uint64_t hash = (uint64_t)from * 0x9E3779B97F4A7C15ull;
+  int i = (int)(hash >> 32) & (list->table_size - 1);
+  while (list->table[i] != -1 && list->from[list->table[i]] != from)
+    i = (i + 1) & (list->table_size - 1);
+  return &list->table[i];
+}
+
+// Copies one block of slots, with their types.
+static double copy_slots(VM *vm, double from, int slots) {
+  double to = heap_alloc(vm, slots);
+  // The allocation can move the arena, so look the source up after it.
+  memcpy(vm_resolve_ptr(vm, to), vm_resolve_ptr(vm, from), slots * sizeof(double));
+  memcpy(vm_resolve_type(vm, to), vm_resolve_type(vm, from), slots * sizeof(int));
+  return to;
+}
+
+// The copy of an object, making it if this is the first time it's been seen. What's inside it
+// still points to the originals: std_copy() follows those afterwards.
+static double copy_object(VM *vm, CopyList *list, double from) {
+  double *base = vm_resolve_ptr(vm, from);
+  if (!base) return from; // Cleared with its region, or not one of Mylo's.
+
+  if (list->count * 2 >= list->table_size) {
+    list->table_size = list->table_size ? list->table_size * 2 : 16;
+    list->table = realloc(list->table, list->table_size * sizeof(int));
+    if (!list->table) RUNTIME_ERROR("copy(): out of memory");
+    for (int i = 0; i < list->table_size; i++) list->table[i] = -1;
+    for (int i = 0; i < list->count; i++) *copy_slot(list, list->from[i]) = i;
+  }
+  int *slot = copy_slot(list, from);
+  if (*slot != -1) return list->to[*slot];
+
+  int type = (int)base[HEAP_OFFSET_TYPE];
+  double to;
+  if (type == TYPE_MAP) {
+    double data = base[HEAP_OFFSET_DATA];
+    int capacity = (int)base[HEAP_OFFSET_CAP];
+    to = copy_slots(vm, from, HEAP_HEADER_MAP);
+    double new_data = copy_slots(vm, data, capacity * 2);
+    vm_resolve_ptr(vm, to)[HEAP_OFFSET_DATA] = new_data;
+  } else {
+    int len = (int)base[HEAP_OFFSET_LEN];
+    // Structs (0 and up) and plain arrays use a slot for each value. Typed arrays are packed.
+    bool packed = type < 0 && type != TYPE_ARRAY;
+    to = copy_slots(vm, from, HEAP_HEADER_ARRAY + (packed ? (len * get_type_size(type) + 7) / 8 : len));
+  }
+
+  if (list->count == list->capacity) {
+    list->capacity = list->capacity ? list->capacity * 2 : 16;
+    list->from = realloc(list->from, list->capacity * sizeof(double));
+    list->to = realloc(list->to, list->capacity * sizeof(double));
+    if (!list->from || !list->to) RUNTIME_ERROR("copy(): out of memory");
+  }
+  list->from[list->count] = from;
+  list->to[list->count] = to;
+  *slot = list->count++;
+  return to;
+}
+
+// copy(value) -> a deep copy. Something that appears twice inside is still one thing in the
+// copy, so a value that contains itself works. Nothing recurses, so depth isn't limited.
 void std_copy(VM *vm) {
-  double val = vm->stack[vm->sp];
-  int type = vm->stack_types[vm->sp];
-  vm->sp--; // Pop argument
+  double val = vm_pop(vm);
+  int type = vm->stack_types[vm->sp + 1];
+  if (type == T_OBJ) {
+    CopyList list = {0};
+    val = copy_object(vm, &list, val);
+    for (int i = 0; i < list.count; i++) { // Grows as it finds more.
+      double *base = vm_resolve_ptr(vm, list.to[i]);
+      int obj_type = (int)base[HEAP_OFFSET_TYPE];
+      if (obj_type < 0 && obj_type != TYPE_ARRAY && obj_type != TYPE_MAP) continue;
+      double items = list.to[i];
+      int first = HEAP_HEADER_ARRAY, count = (int)base[HEAP_OFFSET_LEN];
+      if (obj_type == TYPE_MAP) {
+        items = base[HEAP_OFFSET_DATA];
+        first = 0;
+        count = (int)base[HEAP_OFFSET_COUNT] * 2;
+      }
+      for (int j = first; j < first + count; j++) {
+        if (vm_resolve_type(vm, items)[j] != T_OBJ) continue;
+        double child = copy_object(vm, &list, vm_resolve_ptr(vm, items)[j]);
+        vm_resolve_ptr(vm, items)[j] = child;
+      }
+    }
+    free(list.from);
+    free(list.to);
+    free(list.table);
+  }
   vm_push(vm, val, type);
 }
 // Helper to init the lock lazily
@@ -724,21 +821,18 @@ void std_list(VM *vm) {
   vm_push(vm, ptr, T_OBJ);
 }
 
+// remove(from, key): changes the array or map it's given, and returns it too.
 void std_remove(VM *vm) {
   double key_val = vm_pop(vm);
   int key_type = vm->stack_types[vm->sp + 1];
   double obj_val = vm_pop(vm);
 
-  if (vm->stack_types[vm->sp + 1] != T_OBJ) {
-    printf("Runtime Error: remove() expects an object\n");
-    exit(1);
-  }
-
-  double *base = vm_resolve_ptr(vm, obj_val);
+  double *base = vm->stack_types[vm->sp + 1] == T_OBJ ? vm_resolve_ptr(vm, obj_val) : NULL;
+  int type = base ? (int)base[HEAP_OFFSET_TYPE] : 0;
+  if (!is_any_array_type(type) && type != TYPE_MAP) RUNTIME_ERROR("remove() expects an array or a map");
   int *types = vm_resolve_type(vm, obj_val);
-  int type = (int)base[HEAP_OFFSET_TYPE];
 
-  if (type == TYPE_ARRAY) {
+  if (is_any_array_type(type)) {
     int index = (int)key_val;
     int len = (int)base[HEAP_OFFSET_LEN];
 
@@ -746,9 +840,16 @@ void std_remove(VM *vm) {
       index += len;
 
     if (index >= 0 && index < len) {
-      for (int i = index; i < len - 1; i++) {
-        base[HEAP_HEADER_ARRAY + i] = base[HEAP_HEADER_ARRAY + i + 1];
-        types[HEAP_HEADER_ARRAY + i] = types[HEAP_HEADER_ARRAY + i + 1];
+      int after = len - 1 - index;
+      if (type == TYPE_ARRAY) {
+        double *item = &base[HEAP_HEADER_ARRAY + index];
+        int *item_type = &types[HEAP_HEADER_ARRAY + index];
+        memmove(item, item + 1, after * sizeof(double));
+        memmove(item_type, item_type + 1, after * sizeof(int));
+      } else {
+        int size = get_type_size(type);
+        char *item = (char *)&base[HEAP_HEADER_ARRAY] + index * size;
+        memmove(item, item + size, (size_t)after * size);
       }
       base[HEAP_OFFSET_LEN] = (double)(len - 1);
     }
@@ -780,6 +881,7 @@ void std_remove(VM *vm) {
   vm_push(vm, obj_val, T_OBJ);
 }
 
+// add(items, position, value) -> a new array of the same type.
 void std_add(VM *vm) {
   double val = vm_pop(vm);
   int val_type = vm->stack_types[vm->sp + 1];
@@ -789,13 +891,9 @@ void std_add(VM *vm) {
 
   double arr_val = vm_pop(vm);
 
-  double *base = vm_resolve_ptr(vm, arr_val);
-  int *types = vm_resolve_type(vm, arr_val);
-
-  if (vm->stack_types[vm->sp + 1] != T_OBJ || (int)base[0] != TYPE_ARRAY) {
-    printf("Runtime Error: add() expects an array\n");
-    exit(1);
-  }
+  double *base = vm->stack_types[vm->sp + 1] == T_OBJ ? vm_resolve_ptr(vm, arr_val) : NULL;
+  int type = base ? (int)base[HEAP_OFFSET_TYPE] : 0;
+  if (!is_any_array_type(type)) RUNTIME_ERROR("add() expects an array");
 
   int len = (int)base[HEAP_OFFSET_LEN];
 
@@ -806,28 +904,33 @@ void std_add(VM *vm) {
   if (idx > len)
     idx = len;
 
-  double new_ptr = heap_alloc(vm, len + 1 + HEAP_HEADER_ARRAY);
+  int slots = len + 1;
+  if (type != TYPE_ARRAY) {
+    if (val_type == T_ENUM) val = (double)((unsigned long long)val & 0xFFFF);
+    else if (val_type != T_NUM) RUNTIME_ERROR("add(): this array only holds numbers");
+    slots = ((len + 1) * get_type_size(type) + 7) / 8;
+  }
+
+  double new_ptr = heap_alloc(vm, slots + HEAP_HEADER_ARRAY);
   double *new_base = vm_resolve_ptr(vm, new_ptr);
   int *new_types = vm_resolve_type(vm, new_ptr);
+  // The allocation can move the arena, so look the array up after it.
+  base = vm_resolve_ptr(vm, arr_val);
+  int *types = vm_resolve_type(vm, arr_val);
 
-  new_base[HEAP_OFFSET_TYPE] = TYPE_ARRAY;
+  new_base[HEAP_OFFSET_TYPE] = (double)type;
   new_base[HEAP_OFFSET_LEN] = (double)(len + 1);
 
-  int src_base_idx = HEAP_HEADER_ARRAY;
-  int dst_base_idx = HEAP_HEADER_ARRAY;
-
-  for (int i = 0; i < idx; i++) {
-    new_base[dst_base_idx + i] = base[src_base_idx + i];
-    new_types[dst_base_idx + i] = types[src_base_idx + i];
+  if (type == TYPE_ARRAY) {
+    memcpy(new_types + HEAP_HEADER_ARRAY, types + HEAP_HEADER_ARRAY, idx * sizeof(int));
+    memcpy(new_types + HEAP_HEADER_ARRAY + idx + 1, types + HEAP_HEADER_ARRAY + idx, (len - idx) * sizeof(int));
   }
-
-  new_base[dst_base_idx + idx] = val;
-  new_types[dst_base_idx + idx] = val_type;
-
-  for (int i = idx; i < len; i++) {
-    new_base[dst_base_idx + i + 1] = base[src_base_idx + i];
-    new_types[dst_base_idx + i + 1] = types[src_base_idx + i];
-  }
+  size_t size = get_type_size(type);
+  char *from = (char *)&base[HEAP_HEADER_ARRAY];
+  char *to = (char *)&new_base[HEAP_HEADER_ARRAY];
+  memcpy(to, from, idx * size);
+  memcpy(to + (idx + 1) * size, from + idx * size, (len - idx) * size);
+  set_array_element(new_base, new_types, type, idx, val, val_type);
 
   vm_push(vm, new_ptr, T_OBJ);
 }
@@ -2069,7 +2172,7 @@ void std_canvas_init(VM *vm) {
     setsockopt(server_fd, SOL_SOCKET, SO_REUSEADDR, (char *)&opt, sizeof(opt));
 
     addr.sin_family = AF_INET;
-    addr.sin_addr.s_addr = INADDR_ANY;
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK); // Only this computer can connect.
     addr.sin_port = htons(port);
 
     if (bind(server_fd, (struct sockaddr *)&addr, sizeof(addr)) < 0) {
@@ -2245,7 +2348,6 @@ void std_web_triangle(VM *vm) {
   send_event_sse("TRI", payload);
   web_ret(vm);
 }
-#define RUNTIME_ERROR(fmt, ...) mylo_runtime_error(vm, fmt, ##__VA_ARGS__)
 
 // input(prompt): prints the prompt, then reads one line from stdin without its line ending.
 // Returns "" at the end of input.

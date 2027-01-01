@@ -129,8 +129,20 @@ print(2 + 3 * 4)</code></pre>
 <tr><th>Operators</th><th></th></tr>
 <tr><td><code>+ - * / %</code></td><td>Arithmetic</td></tr>
 <tr><td><code>== != &lt; &lt;= &gt; &gt;=</code></td><td>Compare. They work on strings too</td></tr>
-<tr><td><code>&amp;&amp; ||</code></td><td>And, or. Both sides <a href="#surprises">always run</a></td></tr>
+<tr><td><code>&amp;&amp; ||</code></td><td>And, or. The right side only runs if it's needed</td></tr>
+<tr><td><code>+= -= *= /= %=</code></td><td>Change a value: <code>n += 5</code> is <code>n = n + 5</code></td></tr>
+<tr><td><code>++ --</code></td><td>Add 1, or take 1 away</td></tr>
 </table></div>
+<pre class="mylo"><code>n: i32[] = [1, 2]
+n[0] += 5
+n[1]++
+print(n)
+
+i: i32 = 2
+if (i &lt; len(n) &amp;&amp; n[i] &gt; 0) { print("positive") }</code></pre>
+<pre class="out"><code>[6, 3]</code></pre>
+<p>They change variables, array items, map values and struct fields. <code>n++</code> goes on its own, not inside another expression.</p>
+<p class="note">In 0.4.1 and older, <code>+=</code> and <code>++</code> do nothing, and both sides of <code>&amp;&amp;</code> and <code>||</code> always run. Use a newer release.</p>
 <p>There's no <code>!</code>, so write <code>ready == false</code>. Bit operations are <a href="stdlib.html#bits">functions</a>.</p>
 <p>Choose between two values with <code>? else</code>:</p>
 <pre class="mylo"><code>age: i32 = 3
@@ -156,13 +168,14 @@ o</code></pre>
     <li><code>\n</code> is a new line, <code>\t</code> a tab, <code>\"</code> a quote and <code>\\</code> a backslash.</li>
     <li>Lengths and positions count bytes, so <code>é</code> counts as 2.</li>
 </ul>
-<p>To go through the letters, split the string first:</p>
-<pre class="mylo"><code>for (letter in split("dog", "")) {
+<p>Go through the letters with a <a href="#loops">loop</a>:</p>
+<pre class="mylo"><code>for (letter in "dog") {
     print(letter)
 }</code></pre>
 <pre class="out"><code>d
 o
 g</code></pre>
+<p class="note">In 0.4.1 and older this crashes. Use <code>split("dog", "")</code> there.</p>
 <h2 id="if"><a href="#if">If</a></h2>
 <pre class="mylo"><code>age: i32 = 7
 if (age &lt; 1) {
@@ -224,7 +237,12 @@ numbers: i32[] = [5, 6]
 first_to_zero(numbers)
 print(numbers)</code></pre>
 <pre class="out"><code>[0, 6]</code></pre>
-<p>To keep the original, pass a slice, which is a new array: <code>first_to_zero(numbers[0:-1])</code>.</p>
+<p>To keep the original, pass a <a href="stdlib.html#copy">copy</a>: <code>first_to_zero(copy(numbers))</code>.</p>
+<p>Too few or too many arguments is an error, before the program starts:</p>
+<pre class="mylo" data-fails><code>fn area(width: f64, height: f64) -&gt; f64 { ret width * height }
+print(area(3))</code></pre>
+<pre class="out"><code>'area' takes 2 arguments, not 1</code></pre>
+<p class="note">0.4.1 and older don't count the arguments.</p>
 <p>To pass a function to another, give its name as a string: <code>filter(numbers, "is_even")</code>. See <a href="stdlib.html#filter"><code>filter</code></a> and <a href="stdlib.html#call"><code>call</code></a>.</p>
 <h2 id="arrays"><a href="#arrays">Arrays</a></h2>
 <pre class="mylo"><code>n: i32[] = [10, 20, 30, 40]
@@ -240,16 +258,18 @@ print(len(n))</code></pre>
 5</code></pre>
 <ul>
     <li><code>+</code> joins two arrays. To add one item, put it in <code>[ ]</code>.</li>
+    <li><a href="stdlib.html#add"><code>add</code></a> puts an item in the middle, and <a href="stdlib.html#remove"><code>remove</code></a> takes one out.</li>
     <li><code>-1</code> is the last item, <code>-2</code> the one before.</li>
     <li>Slices include both ends.</li>
     <li><code>[0...9]</code> makes an array of 0 to 9.</li>
     <li><code>list(100)</code> makes 100 zeros.</li>
 </ul>
 <p class="note">In 0.4.1 and older, joining <code>[50]</code> to an <code>i32[]</code> or <code>f64[]</code> gives zeros. Use a newer release.</p>
-<p>Reading past the end stops the program:</p>
+<p>Reading or writing past the end stops the program:</p>
 <pre class="mylo" data-fails><code>n: i32[] = [1, 2]
-print(n[2])</code></pre>
+n[2] = 9</code></pre>
 <pre class="out"><code>Runtime Error: Index OOB</code></pre>
+<p class="note">0.4.1 and older ignore a write past the end.</p>
 <p>An array of arrays is an <code>array</code>:</p>
 <pre class="mylo"><code>grid: array = [[1, 2], [3, 4]]
 print(grid[1][0])</code></pre>
@@ -304,7 +324,7 @@ b: Dog = a
 b.age = 9
 print(a.age)</code></pre>
 <pre class="out"><code>9</code></pre>
-<p>To copy one, write its fields out again: <code>{age=a.age}</code>.</p>
+<p>To copy one, use <a href="stdlib.html#copy"><code>copy(a)</code></a>.</p>
 <h2 id="enums"><a href="#enums">Enums</a></h2>
 <pre class="mylo"><code>enum Light {
     red,
@@ -400,20 +420,6 @@ print(level::enemies)</code></pre>
 <p>Strings are different. Each new one is kept until the program ends, up to a limit you can <a href="tools.html#settings">raise</a>.</p>
 <h2 id="surprises"><a href="#surprises">Surprises</a></h2>
 <p>These catch people out. Each is how Mylo works today.</p>
-<h3 id="no-increment"><a href="#no-increment"><code>+=</code> and <code>++</code> do nothing</a></h3>
-<p>They aren't errors either. Write <code>n = n + 1</code>.</p>
-<pre class="mylo"><code>n: i32 = 1
-n += 5
-n++
-print(n)</code></pre>
-<pre class="out"><code>1</code></pre>
-<h3 id="no-short-circuit"><a href="#no-short-circuit">Both sides of <code>&amp;&amp;</code> and <code>||</code> always run</a></h3>
-<p>So the check on the left doesn't protect the right:</p>
-<pre class="mylo" data-fails><code>n: i32[] = [1, 2]
-i: i32 = 2
-if (i &lt; len(n) &amp;&amp; n[i] &gt; 0) { print("positive") }</code></pre>
-<pre class="out"><code>Runtime Error: Index OOB</code></pre>
-<p>Use one <code>if</code> inside another.</p>
 <h3 id="empty-range"><a href="#empty-range">Counting over an empty array runs twice</a></h3>
 <p><code>0...-1</code> counts down: 0, then -1.</p>
 <pre class="mylo"><code>empty: i32[] = []
@@ -428,31 +434,12 @@ print(price)
 print(price - 1234567)</code></pre>
 <pre class="out"><code>1.23457e+06
 0.89</code></pre>
-<h3 id="write-past-end"><a href="#write-past-end">Writing past the end of an array is ignored</a></h3>
-<pre class="mylo"><code>n: i32[] = [1, 2]
-n[5] = 9
-print(n)</code></pre>
-<pre class="out"><code>[1, 2]</code></pre>
-<h3 id="copy"><a href="#copy"><code>copy</code> doesn't copy</a></h3>
-<p>It returns the same array, map or struct. For an array, a slice does what you want:</p>
-<pre class="mylo"><code>a: i32[] = [1, 2]
-b: i32[] = copy(a)
-c: i32[] = a[0:-1]
-a[0] = 9
-print(b)
-print(c)</code></pre>
-<pre class="out"><code>[9, 2]
-[1, 2]</code></pre>
-<h3 id="missing-arguments"><a href="#missing-arguments">Missing arguments aren't an error</a></h3>
-<p>Mylo doesn't count them. If a function acts strangely, count what you pass.</p>
 <h3 id="loop-variable"><a href="#loop-variable">A loop can change an outer variable</a></h3>
 <p>If <code>i</code> exists already, <code>for (i in ...)</code> uses it:</p>
 <pre class="mylo"><code>i: i32 = 10
 for (i in 0...2) { }
 print(i)</code></pre>
 <pre class="out"><code>2</code></pre>
-<h3 id="string-loop"><a href="#string-loop">Looping over a string crashes</a></h3>
-<p><code>for (c in "abc")</code> ends the program with no message. Use <code>split("abc", "")</code>.</p>
 <footer>
 <div class="dog" role="img" aria-label="A very long sausage dog"><i></i><i></i><i></i></div>
 <p>Mylo is <a href="https://github.com/bl1tmaps/mylo-lang/blob/main/LICENSE.txt">MIT licensed</a>. Something wrong? <a href="https://github.com/bl1tmaps/mylo-lang/issues">Open an issue</a>.</p>

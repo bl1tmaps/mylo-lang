@@ -97,6 +97,11 @@ void disassemble(VM* vm) {
                 i += len;
                 break;
             }
+            case OP_PSH_NUM: {
+                int idx = vm->bytecode[i++];
+                printf("[%d] (%g)", idx, vm->constants[idx]);
+                break;
+            }
             case OP_PSH_STR: {
                 int idx = vm->bytecode[i++];
                 printf("[%d] (\"%s\")", idx, vm->string_pool[idx]);
@@ -320,7 +325,7 @@ void print_help() {
     printf("  Build a native application (with or without inline C Code):\n");
     SET_COLOUR(FG_DEFAULT, BG_DEFAULT);
     printf("    ./mylo --build my_file.mylo                               "); SET_COLOUR(FG_GRAY, BG_DEFAULT); printf("<-- Produced out.c \n "); SET_COLOUR(FG_DEFAULT, BG_DEFAULT);
-    printf("    cc out.c src/vm.c src/mylolib.c -o mylo_app -Isrc -lm    "); SET_COLOUR(FG_GRAY, BG_DEFAULT); printf("<-- Uses GNU / C Compiler to build native Executable \n "); SET_COLOUR(FG_DEFAULT, BG_DEFAULT);
+    printf("    cc out.c " MYLO_BUILD_SOURCES " \\\n        -Isrc -o mylo_app -lm                                "); SET_COLOUR(FG_GRAY, BG_DEFAULT); printf("<-- Uses GNU / C Compiler to build native Executable \n "); SET_COLOUR(FG_DEFAULT, BG_DEFAULT);
     printf("   ./mylo_app                                                "); SET_COLOUR(FG_GRAY, BG_DEFAULT); printf("<-- Runs like any other executable, with bundled VM. \n\n "); SET_COLOUR(FG_DEFAULT, BG_DEFAULT);
 
 

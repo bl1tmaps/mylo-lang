@@ -33,6 +33,7 @@ typedef struct {
 typedef struct {
     char name[MAX_IDENTIFIER];
     int addr;
+    int param_count; // Including a method's self
 } FuncDebugInfo;
 
 extern FuncDebugInfo funcs[MAX_GLOBALS];
@@ -80,6 +81,9 @@ extern int global_count;
 
 extern LocalSymbol locals[MAX_GLOBALS];
 extern int local_count;
+
+// What out.c, from --build, has to be compiled with.
+#define MYLO_BUILD_SOURCES "src/vm.c src/mylolib.c src/utils.c src/debug_adapter.c src/compiler.c src/vm_options.c"
 
 // Compiler entry point
 void parse(VM* vm, char *source);
