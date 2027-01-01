@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>raylib - Mylo</title>
+<meta name="description" content="Draw with the graphics card from Mylo, using the raylib module.">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<div class="site">
+<div class="to-menu"><a href="index.html"><img src="img/mylo.svg" alt="Mylo" width="713" height="263"></a> <a href="#menu">Menu</a></div>
+<nav id="menu">
+    <a href="index.html"><img src="img/mylo.svg" alt="Mylo" width="713" height="263"></a>
+    <p>Start</p>
+    <ul>
+        <li><a href="download.html">Download</a></li>
+        <li><a href="tutorial-1.html">1. First steps</a></li>
+        <li><a href="tutorial-2.html">2. Count words</a></li>
+        <li><a href="tutorial-3.html">3. Make Pong</a></li>
+        <li><a href="tutorial-4.html">4. Plot data</a></li>
+        <li><a href="tutorial-5.html">5. Call C</a></li>
+    </ul>
+    <p>Reference</p>
+    <ul>
+        <li><a href="language.html">Language</a></li>
+        <li><a href="stdlib.html">Standard library</a></li>
+        <li><a href="c.html">Using C</a></li>
+        <li><a href="tools.html">Tools</a></li>
+    </ul>
+    <p>Modules</p>
+    <ul>
+        <li><a href="modules.html">Overview</a></li>
+        <li><a href="pixel-window.html">PixelWindow</a></li>
+        <li><a href="plot.html">Plotting</a></li>
+        <li><a href="raylib.html">raylib</a></li>
+        <li><a href="gtk.html">GTK</a></li>
+    </ul>
+    <p>More</p>
+    <ul>
+        <li><a href="examples.html">Examples</a></li>
+        <li><a href="https://github.com/bl1tmaps/mylo-lang">GitHub</a></li>
+    </ul>
+</nav>
+<main id="main">
+<h1>raylib</h1>
+<p class="lead"><a href="https://www.raylib.com">raylib</a> draws with the graphics card. This module covers windows, shapes, pictures and text.</p>
+<pre class="mylo" data-name="circles.mylo" data-run="build"><code>import native "raylib_binding.mylo"
+
+RL::InitWindow(640, 360, "raylib")
+pale: RL::RGB = {r=239, g=246, b=250}
+blue: RL::RGB = {r=68, g=162, b=209}
+t: f64 = 0
+
+for (RL::WindowShouldClose() == false) {
+    RL::BeginDrawing()
+    RL::ClearBackground(pale)
+    for (i in 0...11) {
+        angle: f64 = t + i * 0.52
+        RL::DrawCircle(320 + cos(angle) * 110, 180 + sin(angle) * 110, 8 + i, blue)
+    }
+    RL::DrawFPS(10, 10)
+    RL::EndDrawing()
+    t = t + 0.02
+    sleep(16)
+}</code></pre>
+<figure><img src="img/raylib.png" alt="A ring of twelve blue circles, each a little larger than the last" width="640" height="360"></figure>
+<p>Everything drawn goes between <code>BeginDrawing</code> and <code>EndDrawing</code>.</p>
+<p class="note">If you built Mylo yourself, copy <code>build/modules/raylib/raylib_binding.so</code> to <code>modules/raylib</code> first. The download has it in place.</p>
+<h2 id="window"><a href="#window">Window</a></h2>
+<div class="wide"><table>
+<tr><th>Function</th><th></th></tr>
+<tr><td><code>InitWindow(width, height, title)</code></td><td>Opens the window</td></tr>
+<tr><td><code>WindowShouldClose()</code></td><td>True when it's closed, or Esc is pressed</td></tr>
+<tr><td><code>MaximizeWindow()</code>, <code>ToggleFullscreen()</code></td><td></td></tr>
+<tr><td><code>BeginDrawing()</code>, <code>EndDrawing()</code></td><td>Around each frame</td></tr>
+<tr><td><code>ClearBackground(color)</code></td><td>Fills the window</td></tr>
+<tr><td><code>DrawFPS(x, y)</code></td><td>Frames per second</td></tr>
+</table></div>
+<h2 id="shapes"><a href="#shapes">Shapes</a></h2>
+<div class="wide"><table>
+<tr><th>Function</th><th></th></tr>
+<tr><td><code>DrawCircle(x, y, radius, color)</code>, <code>DrawCircleLines(x, y, radius, color)</code></td><td>Filled, or an outline</td></tr>
+<tr><td><code>DrawRectangle(x, y, w, h, color)</code>, <code>DrawRectangleLines(x, y, w, h, color)</code></td><td></td></tr>
+<tr><td><code>DrawRectangleRounded(x, y, w, h, roundness, color)</code>, <code>DrawRectangleRoundedLines(...)</code></td><td><code>roundness</code> is 0 to 1</td></tr>
+<tr><td><code>DrawTriangle(top, left, right, color)</code>, <code>DrawTriangleLines(...)</code></td><td>Corners are <code>{x=300.0, y=300.0}</code></td></tr>
+</table></div>
+<p>A colour is an <code>RL::RGB</code>. <code>RL::RED</code>, <code>GREEN</code>, <code>BLUE</code>, <code>WHITE</code>, <code>YELLOW</code>, <code>CYAN</code>, <code>BLACK</code> and <code>GRAY</code> are ready made.</p>
+<h2 id="pictures"><a href="#pictures">Pictures and text</a></h2>
+<p>These return a number to pass to the others.</p>
+<div class="wide"><table>
+<tr><th>Function</th><th></th></tr>
+<tr><td><code>LoadImage(file)</code></td><td>Reads a picture</td></tr>
+<tr><td><code>LoadImageFromMemory(".png", bytes)</code></td><td>Reads one that you <a href="language.html#modules">embedded</a></td></tr>
+<tr><td><code>LoadTextureFromImage(image)</code></td><td>Sends it to the graphics card</td></tr>
+<tr><td><code>DrawTexture(texture, x, y, tint)</code></td><td>Draws it. Use <code>RL::WHITE</code> for its own colours</td></tr>
+<tr><td><code>LoadFontFromMemory(".ttf", bytes, size)</code></td><td>Reads an embedded font</td></tr>
+<tr><td><code>DrawTextEx(font, text, x, y, size, spacing, color)</code></td><td>Draws text</td></tr>
+</table></div>
+<h2 id="target"><a href="#target">Draw at a fixed size</a></h2>
+<p>Draw to a texture, then stretch it over the window:</p>
+<div class="wide"><table>
+<tr><th>Function</th><th></th></tr>
+<tr><td><code>LoadRenderTexture(width, height)</code></td><td>Makes one</td></tr>
+<tr><td><code>BeginTextureMode(target)</code>, <code>EndTextureMode()</code></td><td>Draw to it between these</td></tr>
+<tr><td><code>RenderTextureFullscreen(target, width, height)</code></td><td>Draws it over the whole window</td></tr>
+</table></div>
+<p><a href="https://github.com/bl1tmaps/mylo-lang/blob/main/modules/raylib/example.mylo">The cat demo</a> uses most of these.</p>
+<p>To add another raylib function, declare it in <code>raylib_binding.mylo</code> with <a href="c.html#cfn"><code>cfn</code></a>, and build Mylo again.</p>
+<footer>
+<div class="dog" role="img" aria-label="A very long sausage dog"><i></i><i></i><i></i></div>
+<p>Mylo is <a href="https://github.com/bl1tmaps/mylo-lang/blob/main/LICENSE.txt">MIT licensed</a>. Something wrong? <a href="https://github.com/bl1tmaps/mylo-lang/issues">Open an issue</a>.</p>
+</footer>
+</main>
+</div>
+</body>
+</html>

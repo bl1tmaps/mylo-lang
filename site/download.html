@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Download - Mylo</title>
+<meta name="description" content="Download the newest Mylo for Windows, macOS or Linux, and run your first script.">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<div class="site">
+<div class="to-menu"><a href="index.html"><img src="img/mylo.svg" alt="Mylo" width="713" height="263"></a> <a href="#menu">Menu</a></div>
+<nav id="menu">
+    <a href="index.html"><img src="img/mylo.svg" alt="Mylo" width="713" height="263"></a>
+    <p>Start</p>
+    <ul>
+        <li><a href="download.html">Download</a></li>
+        <li><a href="tutorial-1.html">1. First steps</a></li>
+        <li><a href="tutorial-2.html">2. Count words</a></li>
+        <li><a href="tutorial-3.html">3. Make Pong</a></li>
+        <li><a href="tutorial-4.html">4. Plot data</a></li>
+        <li><a href="tutorial-5.html">5. Call C</a></li>
+    </ul>
+    <p>Reference</p>
+    <ul>
+        <li><a href="language.html">Language</a></li>
+        <li><a href="stdlib.html">Standard library</a></li>
+        <li><a href="c.html">Using C</a></li>
+        <li><a href="tools.html">Tools</a></li>
+    </ul>
+    <p>Modules</p>
+    <ul>
+        <li><a href="modules.html">Overview</a></li>
+        <li><a href="pixel-window.html">PixelWindow</a></li>
+        <li><a href="plot.html">Plotting</a></li>
+        <li><a href="raylib.html">raylib</a></li>
+        <li><a href="gtk.html">GTK</a></li>
+    </ul>
+    <p>More</p>
+    <ul>
+        <li><a href="examples.html">Examples</a></li>
+        <li><a href="https://github.com/bl1tmaps/mylo-lang">GitHub</a></li>
+    </ul>
+</nav>
+<main id="main">
+<h1>Download</h1>
+<p class="buttons">
+<a class="button" data-platform="windows-x64" href="https://github.com/bl1tmaps/mylo-lang/releases/latest">Windows (x64)</a>
+<a class="button" data-platform="macos-arm64" href="https://github.com/bl1tmaps/mylo-lang/releases/latest">macOS (Apple silicon)</a>
+<a class="button" data-platform="linux-x64" href="https://github.com/bl1tmaps/mylo-lang/releases/latest">Linux (x64)</a>
+</p>
+<p><span class="version">These always lead to the newest release.</span> <a href="https://github.com/bl1tmaps/mylo-lang/releases/latest">Release notes and all files</a></p>
+<p>There's no installer. Each zip holds a <code>Mylo</code> folder that you can put anywhere.</p>
+<h2 id="windows"><a href="#windows">Windows</a></h2>
+<ol>
+    <li>Unzip the file, and open the <code>Mylo</code> folder.</li>
+    <li>Click the address bar, type <code>cmd</code> and press Enter.</li>
+    <li>Run an example:</li>
+</ol>
+<pre class="sh" data-notest="Windows only"><code>mylo examples\maze.mylo</code></pre>
+<p>If Windows says it protected your PC, choose <strong>More info</strong>, then <strong>Run anyway</strong>. Mylo isn't signed.</p>
+<h2 id="macos"><a href="#macos">macOS</a></h2>
+<p>You need macOS 12 or newer and an Apple silicon Mac. On an Intel Mac, <a href="#source">build from source</a>.</p>
+<p>Unzip the file, then open Terminal in the folder you unzipped it to. Mylo isn't signed, so the first line tells macOS to trust it:</p>
+<pre class="sh" data-notest="macOS only"><code>xattr -dr com.apple.quarantine Mylo
+cd Mylo
+./mylo examples/maze.mylo</code></pre>
+<h2 id="linux"><a href="#linux">Linux</a></h2>
+<p>You need glibc 2.35 or newer, as in Ubuntu 22.04. Run this where you downloaded the zip:</p>
+<pre class="sh" data-notest="needs the zip"><code>unzip Mylo-*-linux-x64.zip
+cd Mylo
+./mylo examples/maze.mylo</code></pre>
+<h2 id="check"><a href="#check">Check that it works</a></h2>
+<p>You should see two routes through a maze, starting like this:</p>
+<pre class="text"><code>20x12 maze, start at 1,1 goal at 18,10
+
+BFS: 26 steps, cost 36 (with water at 3):
+####################
+#S.....#...........#
+#*####.#.#########.#</code></pre>
+<p>Now <a href="tutorial-1.html">write your first program</a>.</p>
+<h2 id="path"><a href="#path">Run it from any folder</a></h2>
+<p>Add the <code>Mylo</code> folder to your <code>PATH</code>. Don't move <code>mylo</code> out of it, because it looks for <code>modules</code> beside itself.</p>
+<p>On Linux and macOS, add this to <code>~/.bashrc</code> or <code>~/.zshrc</code>, with your own path:</p>
+<pre class="sh" data-notest="changes your shell"><code>export PATH="$PATH:$HOME/Mylo"</code></pre>
+<p>On Windows, search the Start menu for <strong>environment variables</strong>, edit <strong>Path</strong>, and add the folder.</p>
+<h2 id="contents"><a href="#contents">What's in the folder</a></h2>
+<div class="wide"><table>
+<tr><th>File</th><th>What it is</th></tr>
+<tr><td><code>mylo</code></td><td>Runs scripts</td></tr>
+<tr><td><code>mylo-ide</code></td><td>The <a href="tools.html#ide">editor and debugger</a></td></tr>
+<tr><td><code>myloedit</code></td><td>The editor alone. In releases after 0.4.1</td></tr>
+<tr><td><code>mylo-lsp</code></td><td>The language server, for other editors</td></tr>
+<tr><td><code>modules</code></td><td><a href="modules.html">PixelWindow, plotting, raylib and GTK</a></td></tr>
+<tr><td><code>examples</code></td><td><a href="examples.html">Games, solvers and a ray tracer</a></td></tr>
+</table></div>
+<h2 id="source"><a href="#source">Build from source</a></h2>
+<p>You only need a C compiler for <code>mylo</code> itself:</p>
+<pre class="sh" data-notest="needs the network"><code>git clone https://github.com/bl1tmaps/mylo-lang.git
+cd mylo-lang</code></pre>
+<pre class="sh" data-test><code>cc src/*.c -o mylo -lm
+./mylo examples/maze.mylo &gt; maze.txt</code></pre>
+<p>CMake also builds the IDE and modules. It downloads raylib the first time:</p>
+<pre class="sh" data-notest="CI does this for every change"><code>cmake -B build -DCMAKE_BUILD_TYPE=Release -DMODULES=ON
+cmake --build build --config Release --parallel 4</code></pre>
+<p>On Ubuntu, install these first:</p>
+<pre class="sh" data-notest="needs root"><code>sudo apt install build-essential cmake libgl1-mesa-dev libx11-dev libxcursor-dev \
+    libxi-dev libxinerama-dev libxrandr-dev libgtk-3-dev</code></pre>
+<p>Add <code>-DMYLO_BUILD_IDE=OFF</code> to leave out the IDE.</p>
+<footer>
+<div class="dog" role="img" aria-label="A very long sausage dog"><i></i><i></i><i></i></div>
+<p>Mylo is <a href="https://github.com/bl1tmaps/mylo-lang/blob/main/LICENSE.txt">MIT licensed</a>. Something wrong? <a href="https://github.com/bl1tmaps/mylo-lang/issues">Open an issue</a>.</p>
+</footer>
+</main>
+</div>
+</body>
+</html>

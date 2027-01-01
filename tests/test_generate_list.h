@@ -94,6 +94,41 @@ inline TestOutput run_source_test(const std::string& src, const std::string& exp
     return output;
 }
 
+// Runs src, which must stop with an error that contains message. compile says which kind:
+// one from the compiler, before anything runs, or one from the running program.
+inline TestOutput run_message_test(const std::string& src, const std::string& message, bool compile) {
+    vm_init(&test_vm);
+    compiler_reset();
+    MyloConfig.print_to_memory = true;
+    MyloConfig.debug_mode = true; // Passes the whole message to the error callback.
+    bool compiled = false;
+    std::string got = "no error";
+    try {
+        parse(&test_vm, const_cast<char *>(src.c_str()));
+        compiled = true;
+        run_vm(&test_vm, false);
+    } catch (std::exception &e) {
+        got = e.what();
+    }
+    MyloConfig.debug_mode = false;
+    MyloConfig.print_to_memory = false;
+    vm_cleanup(&test_vm);
+    bool result = got.find(message) != std::string::npos && compiled == !compile;
+    return {result, "Expected '" + message + "' and got '" + got + "' from\n" + src};
+}
+inline TestOutput run_compile_error_test(const std::string& src, const std::string& message) {
+    return run_message_test(src, message, true);
+}
+inline TestOutput run_runtime_error_test(const std::string& src, const std::string& message) {
+    return run_message_test(src, message, false);
+}
+
+// The first failure, or a pass.
+inline TestOutput all_of(const std::vector<TestOutput>& results) {
+    for (auto &r : results) if (!r.result) return r;
+    return {true, ""};
+}
+
 inline TestOutput test_math_simple() {
     std::string src = """"
     "print((((5 + 2)*7)+1)/2)\n";
@@ -1939,6 +1974,217 @@ inline TestOutput test_array_element_branch_if_any_all() {
     return run_source_test(src, expected);
 }
 
+inline TestOutput test_string_loop() {
+    std::string loops =
+        "for (c in \"abc\") { print(c) }\n"
+        "for (i, c in \"hi\") { print(f\"{i}{c}\") }\n"
+        "for (c in \"\") { print(\"never\") }\n"
+        "for (c in \"xyz\") { if (c == \"y\") { continue } print(c) }\n";
+    return all_of({
+        run_source_test(loops, "a\nb\nc\n0h\n1i\nx\nz\n"),
+        run_source_test("fn f(s: string) {\n" + loops + "}\nf(\"\")\n", "a\nb\nc\n0h\n1i\nx\nz\n"),
+    });
+}
+
+inline TestOutput test_loop_over_wrong_type() {
+    return all_of({
+        run_runtime_error_test("for (i in 5) { }", "Can't loop over this"),
+        run_runtime_error_test("struct P { x: i32 }\np: P = {x=1}\nfor (i in p) { }", "Can't loop over this"),
+    });
+}
+
+inline TestOutput test_compound_assignment() {
+    std::string ops = "n += 5\nprint(n)\nn -= 2\nprint(n)\nn *= 3 + 1\nprint(n)\nn /= 5\nprint(n)\n"
+                      "n %= 2\nprint(n)\nn++\nprint(n)\nn--\nn--\nprint(n)\n";
+    std::string results = "6\n4\n16\n3\n1\n2\n0\n"; // 16 / 5 is stored in an i32 as 3.
+    return all_of({
+        run_source_test("n: i32 = 1\n" + ops, results),
+        run_source_test("fn f(n: i32) {\n" + ops + "}\nf(1)\n", results),
+        run_source_test("n: i32 = 1\nfn f() {\n" + ops + "}\nf()\n", results),
+        run_source_test("mod M { n: i32 = 1\nfn f() { n += 2 } }\nM::f()\nM::n *= 5\nprint(M::n)\n", "15\n"),
+        run_source_test("s: string = \"a\"\ns += \"b\"\ns += 1\nprint(s)\n", "ab1\n"),
+        run_source_test("a: f64[] = [1]\na += [2]\nprint(a)\na *= 10\nprint(a)\n", "[1, 2]\n[10, 20]\n"),
+        run_source_test("region r\nr::a: i32[] = [1]\nr::a += [2]\nprint(r::a)\nclear r\n", "[1, 2]\n"),
+    });
+}
+
+inline TestOutput test_compound_assignment_targets() {
+    return all_of({
+        // Array items: typed, untyped and bytes.
+        run_source_test("a: i32[] = [1, 2, 3]\na[0] += 5\na[1]++\na[2] -= 10\nprint(a)\n", "[6, 3, -7]\n"),
+        run_source_test("a: array = [1, \"x\"]\na[0]--\na[1] += \"y\"\nprint(a)\n", "[0, \"xy\"]\n"),
+        run_source_test("b: u8[] = [250]\nb[0] += 1\nprint(b[0])\n", "251\n"),
+        run_source_test("g: array = [[1, 2], [3, 4]]\ng[1][0] *= 7\nprint(g)\n", "[[1, 2], [21, 4]]\n"),
+        run_source_test("m: map = {\"a\" = 1}\nm[\"a\"] += 2\nm[\"a\"]++\nprint(m)\n", "{a: 4}\n"),
+        // Fields, which keep their type, and chains of them.
+        run_source_test("struct In { n: i32 }\nstruct Out { part: In, all: i32[]\n fn up(self) { self.part.n++ } }\n"
+                        "o: Out = {part={n=7}, all=[1, 2]}\no.up()\no.part.n /= 3\no.all[1] += 5\n"
+                        "print(o.part.n)\nprint(o.all)\n", "2\n[1, 7]\n"),
+        // The target runs once.
+        run_source_test("calls: i32 = 0\nfn at() { calls++ ret 0 }\na: i32[] = [5]\n"
+                        "a[at()] += 1\na[at()]++\nprint(a)\nprint(calls)\n", "[7]\n2\n"),
+    });
+}
+
+inline TestOutput test_compound_assignment_errors() {
+    std::string misplaced = "goes after a variable, item or field";
+    std::vector<TestOutput> results = {
+        run_compile_error_test("n += 1\n", "'n' is not declared"),
+        run_compile_error_test("s: string = \"a\"\ns++\n", "'++' needs a number"),
+        run_runtime_error_test("n: i32 = 1\nn += \"a\"\n", "Expected Number"),
+        run_runtime_error_test("s: string = \"a\"\ns -= \"b\"\n", "Invalid types for math"),
+        run_runtime_error_test("a: i32[] = [1]\na[1] += 1\n", "Index OOB"),
+        run_runtime_error_test("m: map = {}\nm[\"new\"] -= 1\n", "Invalid types for math"),
+    };
+    for (const char* line : {"++n", "--n", "a[0:1] += 1", "f() += 1", "x: i32 += 1", "x: i32 = n++", "x: i32 = n--",
+                             "print(f\"{n++}\")", "print(f\"{n--}\")", "x: i32 = n\n--x", "n++ ++", "5 += 1"}) {
+        results.push_back(run_compile_error_test(
+            "n: i32 = 1\na: i32[] = [1, 2]\nfn f() { ret 1 }\n" + std::string(line) + "\nprint(n)\n", misplaced));
+    }
+    return all_of(results);
+}
+
+inline TestOutput test_minus_minus_expression() {
+    return run_source_test("n: i32 = 5\nprint(n--1)\nprint(n - -n)\nprint(5 --n)\nprint(--n)\nprint(1---n)\n", "6\n10\n10\n5\n-4\n");
+}
+
+inline TestOutput test_block_comments() {
+    return all_of({
+        run_source_test("/* a\n n += 1 -- \"it's\" */ print(1) /**/ print(2 /* two */)\n", "1\n2\n"),
+        run_compile_error_test("print(1)\n/* never\nclosed", "no closing */"),
+    });
+}
+
+inline TestOutput test_copy() {
+    return all_of({
+        run_source_test("a: i32[] = [1, 2, 3]\nb: i32[] = copy(a)\nb[0] = 9\nprint(a)\nprint(b)\nprint(type(b))\n", "[1, 2, 3]\n[9, 2, 3]\ni32[]\n"),
+        run_source_test("a: u8[] = b\"abcdefghi\"\nb: u8[] = copy(a)\nb[8] = 65\nprint(a)\nprint(b)\n", "b\"abcdefghi\"\nb\"abcdefghA\"\n"),
+        run_source_test("a: array = [1, \"x\"]\nb: array = copy(a)\nb[1] = 2\nprint(a)\nprint(b)\n", "[1, \"x\"]\n[1, 2]\n"),
+        run_source_test("a: map = {\"x\" = 1}\nb: map = copy(a)\nb[\"x\"] = 2\nfor (i in 1...20) { b[f\"{i}\"] = i }\n"
+                        "print(a)\nprint(len(b))\nprint(b[\"20\"])\n", "{x: 1}\n21\n20\n"),
+        run_source_test("struct P { x: i32, name: string }\na: P = {x=1, name=\"p\"}\nb: P = copy(a)\nb.x = 2\n"
+                        "print(a.x)\nprint(b.x)\nprint(b.name)\n", "1\n2\np\n"),
+        run_source_test("print(copy(5))\nprint(copy(\"s\"))\nprint(copy([]))\nprint(copy({}))\n", "5\ns\n[]\n{}\n"),
+    });
+}
+
+inline TestOutput test_copy_is_deep() {
+    return all_of({
+        run_source_test("struct P { at: i32[], m: map }\na: P[] = [{at=[1], m={\"k\" = [2]}}]\nb: P[] = copy(a)\n"
+                        "b[0].at[0] = 7\nin_b: map = b[0].m\nlist: array = in_b[\"k\"]\nlist[0] = 8\n"
+                        "print(a[0].at)\nprint(a[0].m)\nprint(b[0].at)\nprint(b[0].m)\n", "[1]\n{k: [2]}\n[7]\n{k: [8]}\n"),
+        // One row used twice is still one row in the copy, and not the original's.
+        run_source_test("row: i32[] = [0]\na: array = [row, row]\nb: array = copy(a)\nb[0][0] = 5\nprint(a)\nprint(b)\n", "[[0], [0]]\n[[5], [5]]\n"),
+        // A loop, and a chain too long to recurse along.
+        run_source_test("a: array = [1, 2]\na[0] = a\nb: array = copy(a)\nb[1] = 3\nc: array = b[0]\nprint(c[1])\nprint(a[1])\n", "3\n2\n"),
+        run_source_test("a: array = [0]\nfor (i in 1...200000) { a = [a] }\nb: array = copy(a)\nprint(len(b))\n", "1\n"),
+        // Copying out of a region keeps it. Enough copies make the arena move.
+        run_source_test("kept: array = []\nregion r\nr::a: array = [[1, 2]]\nkept = copy(r::a)\nclear r\nprint(kept)\n", "[[1, 2]]\n"),
+        run_source_test("a: array = [list(100000), {\"k\" = 1}]\nfor (i in 1...30) { a = copy(a) }\nprint(len(a[0]))\nprint(a[1])\n", "100000\n{k: 1}\n"),
+    });
+}
+
+inline TestOutput test_short_circuit() {
+    std::string f = "fn t(n) { print(f\"t{n}\") ret 5 }\nfn f(n) { print(f\"f{n}\") ret 0 }\n";
+    return all_of({
+        // Only what's needed runs, and the result is 1 or 0.
+        run_source_test(f + "print(f(1) && t(2))\nprint(t(1) && t(2))\nprint(t(1) || f(2))\nprint(f(1) || t(2))\nprint(f(1) || f(2))\n",
+                        "f1\n0\nt1\nt2\n1\nt1\n1\nf1\nt2\n1\nf1\nf2\n0\n"),
+        run_source_test(f + "print(t(1) && f(2) && t(3))\nprint(f(1) || t(2) || t(3))\nprint(f(1) && t(2) || t(3) && t(4))\n",
+                        "t1\nf2\n0\nf1\nt2\n1\nf1\nt3\nt4\n1\n"),
+        run_source_test("fn g(n: i32[], i: i32) {\nif (i < len(n) && n[i] > 0) { ret \"yes\" }\nret i >= len(n) || n[i] == 0 ? \"no\" else \"minus\" }\n"
+                        "print(g([1, -1], 0))\nprint(g([1, -1], 1))\nprint(g([1, -1], 2))\n", "yes\nminus\nno\n"),
+        run_source_test("i: i32 = 0\nn: i32[] = [1, 1, 1]\nfor (i < len(n) && n[i] == 1) { i++ }\nprint(i)\n", "3\n"),
+        run_source_test("a: i32[] = [1 && 2, 0 || 0, 3 > 2 && 2 > 1]\nprint(a)\n", "[1, 0, 1]\n"),
+    });
+}
+
+inline TestOutput test_add_remove_typed() {
+    std::vector<TestOutput> results;
+    for (const char* type : {"i8", "i16", "i32", "i64", "u16", "u32", "u64", "f32", "f64"}) {
+        std::string t = type;
+        // Long enough to need another slot, and add() leaves the original alone.
+        results.push_back(run_source_test(
+            "a: " + t + "[] = [1, 2, 3, 4, 5, 6, 7, 8]\nb: " + t + "[] = add(a, 2, 99)\nprint(b)\n"
+            "print(add(a, 100, 9))\nprint(add(a, -1, 9))\nprint(a)\n"
+            // remove() changes the array it's given, and returns it.
+            "remove(a, 0)\na = remove(a, -1)\nremove(a, 50)\nprint(a)\nprint(len(a))\nprint(a + b == a)\n",
+            "[1, 2, 99, 3, 4, 5, 6, 7, 8]\n[1, 2, 3, 4, 5, 6, 7, 8, 9]\n[1, 2, 3, 4, 5, 6, 7, 9, 8]\n[1, 2, 3, 4, 5, 6, 7, 8]\n"
+            "[2, 3, 4, 5, 6, 7]\n6\n0\n"));
+    }
+    results.push_back(run_source_test("b: u8[] = add(b\"ac\", 1, 98)\nprint(b)\nremove(b, 0)\nprint(b)\n", "b\"abc\"\nb\"bc\"\n"));
+    results.push_back(run_source_test("b: bool[] = [true, false]\nb = add(b, 0, false)\nremove(b, 1)\nprint(b)\n", "[false, false]\n"));
+    results.push_back(run_source_test("a: i32[] = []\na = add(a, 0, 1)\nremove(a, 0)\nremove(a, 0)\nprint(a)\n", "[]\n"));
+    results.push_back(run_source_test("a: array = [1, \"x\", 3]\nremove(a, 0)\na = add(a, 1, \"y\")\nprint(a)\n", "[\"x\", \"y\", 3]\n"));
+    return all_of(results);
+}
+
+inline TestOutput test_add_remove_errors() {
+    return all_of({
+        run_runtime_error_test("a: i32[] = [1]\na = add(a, 0, \"x\")\n", "only holds numbers"),
+        run_runtime_error_test("m: map = {}\nadd(m, 0, 1)\n", "add() expects an array"),
+        run_runtime_error_test("add(5, 0, 1)\n", "add() expects an array"),
+        run_runtime_error_test("remove(5, 0)\n", "remove() expects an array or a map"),
+        run_runtime_error_test("struct P { x: i32 }\np: P = {x=1}\nremove(p, 0)\n", "remove() expects an array or a map"),
+    });
+}
+
+inline TestOutput test_write_past_end() {
+    std::vector<TestOutput> results = {
+        run_source_test("a: i32[] = [1, 2]\na[1] = 5\na[-2] = 4\nprint(a)\n", "[4, 5]\n"),
+        run_source_test("a: array = [1, 2]\na[-1] = \"x\"\na[-1] += \"y\"\nprint(a)\n", "[1, \"xy\"]\n"),
+        run_source_test("m: map = {}\nfor (i in 1...40) { m[f\"{i}\"] = i }\nprint(len(m))\nprint(m[\"40\"])\n", "40\n40\n"),
+        run_runtime_error_test("a: i32[] = [1]\na[0] = \"x\"\n", "Expected Number"),
+        run_runtime_error_test("s: string = \"abc\"\ns[0] = \"x\"\n", "Can't set an item of this"),
+        run_runtime_error_test("n: i32 = 5\nn[0] = 1\n", "Can't set an item of this"),
+        run_runtime_error_test("n: i32 = 5\nprint(n[0])\n", "Can't get an item of this"),
+    };
+    for (const char* array : {"[1, 2]", "[]", "b\"ab\""}) {
+        for (const char* type : {"array", "i32[]", "u8[]", "f64[]"}) {
+            for (const char* index : {"2", "5", "-3", "1000000000"}) {
+                if (array[0] == 'b' && type[0] != 'u') continue;
+                results.push_back(run_runtime_error_test(
+                    std::string("a: ") + type + " = " + array + "\na[" + index + "] = 9\n", "Index OOB"));
+            }
+        }
+    }
+    return all_of(results);
+}
+
+inline TestOutput test_argument_count() {
+    std::string code = "fn none() { ret 0 }\nfn one(a) { ret a }\nfn two(a: i32, b: i32) { ret a + b }\n"
+                       "mod M { fn inner(a) { ret a } }\ncfn atoi(text: str) -> i32\n"
+                       "struct P {\n x: i32\n fn get(self) { ret self.x }\n fn plus(self, n) { ret self.x + n }\n fn bad() { ret 1 } }\n"
+                       "p: P = {x=1}\n";
+    std::vector<TestOutput> results = {
+        run_source_test(code + "none()\nprint(one(two(1, 2)) + M::inner(4))\nprint(p.plus(p.get()) + atoi(\"5\"))\n"
+                        "fn down(n) { if (n == 0) { ret 0 } ret down(n - 1) }\nprint(down(3))\n", "7\n7\n0\n"),
+        run_compile_error_test(code + "p.bad()\n", "needs 'self'"),
+        // The error is on the line of the call.
+        run_compile_error_test("fn one(a) { ret a }\none()\n\nprint(1)\n", "[Line 2] Error: 'one' takes 1 argument, not 0"),
+    };
+    std::pair<const char*, const char*> wrong[] = {
+        {"none(1)", "'none' takes 0 arguments, not 1"},
+        {"one()", "'one' takes 1 argument, not 0"},
+        {"one(1, 2)", "'one' takes 1 argument, not 2"},
+        {"two(1)", "'two' takes 2 arguments, not 1"},
+        {"M::inner()", "takes 1 argument, not 0"},
+        {"p.get(1)", "'get' takes 0 arguments, not 1"},
+        {"p.plus()", "'plus' takes 1 argument, not 0"},
+        {"p.plus(1, 2)", "'plus' takes 1 argument, not 2"},
+        {"len()", "'len' takes 1 argument, not 0"},
+        {"len([], 1)", "'len' takes 1 argument, not 2"},
+        {"atoi()", "'atoi' takes 1 argument, not 0"},
+        {"atoi(\"1\", 2)", "'atoi' takes 1 argument, not 2"},
+    };
+    for (auto &w : wrong) {
+        results.push_back(run_compile_error_test(code + w.first + "\n", w.second));
+        results.push_back(run_compile_error_test(code + "print(" + w.first + ")\n", w.second));
+    }
+    results.push_back(run_compile_error_test("fn down(n) { ret down() }\n", "'down' takes 1 argument, not 0"));
+    return all_of(results);
+}
+
 inline void test_generate_list() {
     ADD_TEST("Test Test", test_test);
     ADD_TEST("Test Print", test_hello_world);
@@ -2064,5 +2310,19 @@ inline void test_generate_list() {
     ADD_TEST("Test Array Logical", test_array_element_boolean);
     ADD_TEST("Test Array Branch", test_array_element_branch);
     ADD_TEST("Test Array Any/All", test_array_element_branch_if_any_all);
+    ADD_TEST("Test String Loop", test_string_loop);
+    ADD_TEST("Test Loop Over Wrong Type", test_loop_over_wrong_type);
+    ADD_TEST("Test Compound Assignment", test_compound_assignment);
+    ADD_TEST("Test Compound Assignment Targets", test_compound_assignment_targets);
+    ADD_TEST("Test Compound Assignment Errors", test_compound_assignment_errors);
+    ADD_TEST("Test Minus Minus Expression", test_minus_minus_expression);
+    ADD_TEST("Test Block Comments", test_block_comments);
+    ADD_TEST("Test Copy", test_copy);
+    ADD_TEST("Test Copy Is Deep", test_copy_is_deep);
+    ADD_TEST("Test Short Circuit", test_short_circuit);
+    ADD_TEST("Test Add And Remove Typed", test_add_remove_typed);
+    ADD_TEST("Test Add And Remove Errors", test_add_remove_errors);
+    ADD_TEST("Test Write Past End", test_write_past_end);
+    ADD_TEST("Test Argument Count", test_argument_count);
 }
 #endif //MYLO_TEST_GENERATE_LIST_H

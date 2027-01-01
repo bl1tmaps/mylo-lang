@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3. Make Pong - Mylo</title>
+<meta name="description" content="Make a two-player Pong game in Mylo with PixelWindow, in about 100 lines.">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<div class="site">
+<div class="to-menu"><a href="index.html"><img src="img/mylo.svg" alt="Mylo" width="713" height="263"></a> <a href="#menu">Menu</a></div>
+<nav id="menu">
+    <a href="index.html"><img src="img/mylo.svg" alt="Mylo" width="713" height="263"></a>
+    <p>Start</p>
+    <ul>
+        <li><a href="download.html">Download</a></li>
+        <li><a href="tutorial-1.html">1. First steps</a></li>
+        <li><a href="tutorial-2.html">2. Count words</a></li>
+        <li><a href="tutorial-3.html">3. Make Pong</a></li>
+        <li><a href="tutorial-4.html">4. Plot data</a></li>
+        <li><a href="tutorial-5.html">5. Call C</a></li>
+    </ul>
+    <p>Reference</p>
+    <ul>
+        <li><a href="language.html">Language</a></li>
+        <li><a href="stdlib.html">Standard library</a></li>
+        <li><a href="c.html">Using C</a></li>
+        <li><a href="tools.html">Tools</a></li>
+    </ul>
+    <p>Modules</p>
+    <ul>
+        <li><a href="modules.html">Overview</a></li>
+        <li><a href="pixel-window.html">PixelWindow</a></li>
+        <li><a href="plot.html">Plotting</a></li>
+        <li><a href="raylib.html">raylib</a></li>
+        <li><a href="gtk.html">GTK</a></li>
+    </ul>
+    <p>More</p>
+    <ul>
+        <li><a href="examples.html">Examples</a></li>
+        <li><a href="https://github.com/bl1tmaps/mylo-lang">GitHub</a></li>
+    </ul>
+</nav>
+<main id="main">
+<h1>Make Pong</h1>
+<p class="lead">A two-player game in about 100 lines, drawn one pixel buffer at a time.</p>
+<figure><img src="img/tutorial-pong.png" alt="Pong: a blue paddle, a red paddle and a yellow ball on a dark court" width="640" height="480"></figure>
+<p>Each step adds to <code>pong.mylo</code>. The game appears at the last step.</p>
+<h2 id="window"><a href="#window">Open a window</a></h2>
+<p><a href="pixel-window.html">PixelWindow</a> gives you a window and an array of pixels. You draw in the array, then show it.</p>
+<pre class="mylo" data-name="pong.mylo"><code>import native "pixel_window.mylo"
+
+W: i32 = 640
+H: i32 = 480
+win: i32 = PW::create_window(W, H, "Pong", false)
+pixels: u8[] = PW::create_buffer(W, H)</code></pre>
+<p><code>PW::</code> means "from the PW module". The array is <code>u8[]</code>: a red, green and blue byte for each pixel.</p>
+<h2 id="paddles"><a href="#paddles">Add the paddles</a></h2>
+<p>A struct can have functions of its own. <code>self</code> is the paddle they're called on.</p>
+<pre class="mylo" data-name="pong.mylo" data-add><code>struct Paddle {
+    x: i32,
+    y: i32,
+    score: i32
+
+    fn move(self, distance: i32) {
+        self.y = clamp(self.y + distance, 10, H - 90)
+    }
+}
+
+left: Paddle = {x=25, y=200, score=0}
+right: Paddle = {x=W - 39, y=200, score=0}</code></pre>
+<p><code>clamp</code> keeps a number between two others, so paddles stay on the court. They're 14 wide and 80 tall.</p>
+<h2 id="ball"><a href="#ball">Add the ball</a></h2>
+<p><code>dx</code> and <code>dy</code> are how far it moves each frame.</p>
+<pre class="mylo" data-name="pong.mylo" data-add><code>struct Ball {
+    x: i32,
+    y: i32,
+    dx: i32,
+    dy: i32
+
+    fn serve(self, direction: i32) {
+        self.x = W / 2
+        self.y = H / 2
+        self.dx = 5 * direction
+    }
+
+    fn touches(self, p: Paddle) -&gt; bool {
+        ret self.x &gt; p.x - 6 &amp;&amp; self.x &lt; p.x + 20 &amp;&amp; self.y &gt; p.y &amp;&amp; self.y &lt; p.y + 80
+    }
+}
+
+ball: Ball = {x=W / 2, y=H / 2, dx=5, dy=3}</code></pre>
+<h2 id="move"><a href="#move">Move everything</a></h2>
+<p><code>is_key_down</code> is true for as long as a key is held.</p>
+<pre class="mylo" data-name="pong.mylo" data-add><code>fn update() {
+    if (PW::is_key_down(win, PW::KEY_W)) { left.move(-7) }
+    if (PW::is_key_down(win, PW::KEY_S)) { left.move(7) }
+    if (PW::is_key_down(win, PW::KEY_UP)) { right.move(-7) }
+    if (PW::is_key_down(win, PW::KEY_DOWN)) { right.move(7) }
+
+    ball.x = ball.x + ball.dx
+    ball.y = ball.y + ball.dy
+
+    // Bounce off the top and bottom.
+    if (ball.y &lt; 16 || ball.y &gt; H - 16) { ball.dy = 0 - ball.dy }
+
+    // Bounce off a paddle, but only on the way towards it.
+    if (ball.dx &lt; 0 &amp;&amp; ball.touches(left)) { ball.dx = 5 }
+    if (ball.dx &gt; 0 &amp;&amp; ball.touches(right)) { ball.dx = -5 }
+
+    if (ball.x &lt; 0) {
+        right.score = right.score + 1
+        ball.serve(1)
+    }
+    if (ball.x &gt; W) {
+        left.score = left.score + 1
+        ball.serve(-1)
+    }
+}</code></pre>
+<h2 id="draw"><a href="#draw">Draw a frame</a></h2>
+<p>Every drawing function takes the pixels and their size first, and a colour last.</p>
+<pre class="mylo" data-name="pong.mylo" data-add><code>fn draw() {
+    PW::clear_buffer(pixels, W, H, 15, 18, 28)
+    PW::draw_line(pixels, W, H, W / 2, 10, W / 2, H - 10, 2, 60, 70, 90)
+    PW::draw_rect(pixels, W, H, left.x, left.y, 14, 80, 1, true, 80, 200, 255)
+    PW::draw_rect(pixels, W, H, right.x, right.y, 14, 80, 1, true, 255, 100, 100)
+    PW::draw_circle(pixels, W, H, ball.x, ball.y, 6, 1, true, 255, 230, 80)
+    PW::draw_text(pixels, W, H, f"{left.score}", W / 2 - 60, 25, 24, 255, 255, 255)
+    PW::draw_text(pixels, W, H, f"{right.score}", W / 2 + 40, 25, 24, 255, 255, 255)
+    PW::update_window(win, pixels)
+}</code></pre>
+<h2 id="run"><a href="#run">Run it</a></h2>
+<p>The game is a loop: read the keys, move, draw, wait.</p>
+<pre class="mylo" data-name="pong.mylo" data-add data-img="img/tutorial-pong.png"><code>forever {
+    // False when the window is closed.
+    if (PW::process_events(win) == false) { break }
+    if (PW::is_key_pressed(win, PW::KEY_ESCAPE)) { break }
+    update()
+    draw()
+    sleep(16)
+}
+PW::destroy_window(win)</code></pre>
+<pre class="sh" data-test><code>mylo pong.mylo</code></pre>
+<p><code>sleep(16)</code> waits 16 milliseconds, for about 60 frames a second.</p>
+<p>The left player uses W and S. The right player uses the up and down arrows.</p>
+<h2 id="share"><a href="#share">Give it to a friend</a></h2>
+<p>Turn the game into one file that runs without Mylo:</p>
+<pre class="sh" data-test><code>mylo --bundle pong.mylo
+mv mylo_exe pong
+./pong</code></pre>
+<pre class="out"><code>Successfully created standalone executable: mylo_exe</code></pre>
+<p>It runs on the same kind of system as yours. On Windows, name it <code>pong.exe</code>. <a href="tools.html#bundle">More about bundling</a></p>
+<h2 id="more"><a href="#more">Try these</a></h2>
+<ul>
+    <li>Speed the ball up each time it's hit.</li>
+    <li>Set <code>dy</code> from where the ball hits the paddle.</li>
+    <li>Move the right paddle towards <code>ball.y</code> by itself, for one player.</li>
+</ul>
+<p>Then read <a href="examples.html#galaga">Galaga</a>, which uses the same functions.</p>
+<p>Next: <a href="tutorial-4.html">plot some data</a>.</p>
+<footer>
+<div class="dog" role="img" aria-label="A very long sausage dog"><i></i><i></i><i></i></div>
+<p>Mylo is <a href="https://github.com/bl1tmaps/mylo-lang/blob/main/LICENSE.txt">MIT licensed</a>. Something wrong? <a href="https://github.com/bl1tmaps/mylo-lang/issues">Open an issue</a>.</p>
+</footer>
+</main>
+</div>
+</body>
+</html>

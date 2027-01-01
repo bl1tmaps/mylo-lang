@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Standard library - Mylo</title>
+<meta name="description" content="Every function built into Mylo, with an example of each.">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<div class="site">
+<div class="to-menu"><a href="index.html"><img src="img/mylo.svg" alt="Mylo" width="713" height="263"></a> <a href="#menu">Menu</a></div>
+<nav id="menu">
+    <a href="index.html"><img src="img/mylo.svg" alt="Mylo" width="713" height="263"></a>
+    <p>Start</p>
+    <ul>
+        <li><a href="download.html">Download</a></li>
+        <li><a href="tutorial-1.html">1. First steps</a></li>
+        <li><a href="tutorial-2.html">2. Count words</a></li>
+        <li><a href="tutorial-3.html">3. Make Pong</a></li>
+        <li><a href="tutorial-4.html">4. Plot data</a></li>
+        <li><a href="tutorial-5.html">5. Call C</a></li>
+    </ul>
+    <p>Reference</p>
+    <ul>
+        <li><a href="language.html">Language</a></li>
+        <li><a href="stdlib.html">Standard library</a></li>
+        <li><a href="c.html">Using C</a></li>
+        <li><a href="tools.html">Tools</a></li>
+    </ul>
+    <p>Modules</p>
+    <ul>
+        <li><a href="modules.html">Overview</a></li>
+        <li><a href="pixel-window.html">PixelWindow</a></li>
+        <li><a href="plot.html">Plotting</a></li>
+        <li><a href="raylib.html">raylib</a></li>
+        <li><a href="gtk.html">GTK</a></li>
+    </ul>
+    <p>More</p>
+    <ul>
+        <li><a href="examples.html">Examples</a></li>
+        <li><a href="https://github.com/bl1tmaps/mylo-lang">GitHub</a></li>
+    </ul>
+</nav>
+<main id="main">
+<h1>Standard library</h1>
+<p class="lead">Every built-in function. They're always there, with nothing to import.</p>
+<ul class="contents">
+    <li><a href="#basics">Basics</a></li>
+    <li><a href="#maths">Maths</a></li>
+    <li><a href="#random">Random numbers</a></li>
+    <li><a href="#strings">Strings</a></li>
+    <li><a href="#arrays">Arrays and maps</a></li>
+    <li><a href="#files">Files</a></li>
+    <li><a href="#programs">Time and programs</a></li>
+    <li><a href="#keys">Terminal keys</a></li>
+    <li><a href="#threads">Threads</a></li>
+    <li><a href="#web">Drawing in a browser</a></li>
+    <li><a href="#names">Calling by name</a></li>
+    <li><a href="#bits">Bits</a></li>
+</ul>
+<input class="find" type="search" aria-label="Find a function" placeholder="Find a function" hidden>
+<p class="none" hidden>Nothing matches. Try part of a name, such as <code>file</code>.</p>
+<section>
+<h2 id="basics"><a href="#basics">Basics</a></h2>
+<article>
+<h3 id="print"><a href="#print"><code>print(value)</code></a></h3>
+<p>Prints one value and a new line. To print several, use an f-string.</p>
+<pre class="mylo"><code>print(f"{1 + 1} dogs")</code></pre>
+<pre class="out"><code>2 dogs</code></pre>
+</article>
+<article>
+<h3 id="input"><a href="#input"><code>input(prompt: string) -&gt; string</code></a></h3>
+<p>Prints the prompt, waits for a line, and returns it without the new line.</p>
+<pre class="mylo"><code>name: string = input("Name? ")
+print(f"Hi {name}")</code></pre>
+<pre class="out"><code>Name? <kbd>Ada
+</kbd>Hi Ada</code></pre>
+</article>
+<article>
+<h3 id="len"><a href="#len"><code>len(value) -&gt; i32</code></a></h3>
+<p>The number of items in an array or map, or bytes in a string.</p>
+<pre class="mylo"><code>print(len([4, 5, 6]))
+print(len("dog"))</code></pre>
+<pre class="out"><code>3
+3</code></pre>
+</article>
+<article>
+<h3 id="to_num"><a href="#to_num"><code>to_num(text: string) -&gt; f64</code></a></h3>
+<p>Turns text into a number. Text that isn't one gives 0.</p>
+<pre class="mylo"><code>print(to_num("2.5") * 2)
+print(to_num("dog"))</code></pre>
+<pre class="out"><code>5
+0</code></pre>
+</article>
+<article>
+<h3 id="to_string"><a href="#to_string"><code>to_string(value) -&gt; string</code></a></h3>
+<p>Turns a number into text. For arrays and maps, use an f-string.</p>
+<pre class="mylo"><code>print(to_string(12) + "px")</code></pre>
+<pre class="out"><code>12px</code></pre>
+</article>
+<article>
+<h3 id="type"><a href="#type"><code>type(value) -&gt; string</code></a></h3>
+<p>The kind of a value. Every plain number is <code>i32</code>, even one with a fraction.</p>
+<pre class="mylo"><code>print(type("a"))
+print(type([1, 2]))
+print(type({"a" = 1}))</code></pre>
+<pre class="out"><code>string
+list
+map</code></pre>
+</article>
+<article>
+<h3 id="copy"><a href="#copy"><code>copy(value)</code></a></h3>
+<p>A new array, map or struct. Everything inside is copied too, so changing one never changes the other.</p>
+<pre class="mylo"><code>a: array = [[1, 2], [3]]
+b: array = copy(a)
+b[0][0] = 9
+print(a)
+print(b)</code></pre>
+<pre class="out"><code>[[1, 2], [3]]
+[[9, 2], [3]]</code></pre>
+<p class="note">In 0.4.1 and older, it returns the same one. A slice copies an array there: <code>a[0:-1]</code>.</p>
+</article>
+<article>
+<h3 id="monitor"><a href="#monitor"><code>monitor()</code></a></h3>
+<p>Prints every variable and how full each region is. Useful when memory keeps growing.</p>
+</article>
+</section>
+<section>
+<h2 id="maths"><a href="#maths">Maths</a></h2>
+<article>
+<h3 id="sqrt"><a href="#sqrt"><code>sqrt(x: f64) -&gt; f64</code></a></h3>
+<p>The square root.</p>
+</article>
+<article>
+<h3 id="abs"><a href="#abs"><code>abs(x: f64) -&gt; f64</code></a></h3>
+<p>The distance from 0.</p>
+<pre class="mylo"><code>print(sqrt(16))
+print(abs(-2.5))</code></pre>
+<pre class="out"><code>4
+2.5</code></pre>
+</article>
+<article>
+<h3 id="floor"><a href="#floor"><code>floor(x: f64) -&gt; f64</code></a></h3>
+<p>Rounds down.</p>
+</article>
+<article>
+<h3 id="ceil"><a href="#ceil"><code>ceil(x: f64) -&gt; f64</code></a></h3>
+<p>Rounds up. For the nearest whole number, use <code>floor(x + 0.5)</code>.</p>
+<pre class="mylo"><code>print(floor(-2.5))
+print(ceil(2.1))</code></pre>
+<pre class="out"><code>-3
+3</code></pre>
+</article>
+<article>
+<h3 id="min"><a href="#min"><code>min(a: f64, b: f64) -&gt; f64</code></a></h3>
+<p>The smaller of two numbers. For an array, use <code>min_list</code>.</p>
+</article>
+<article>
+<h3 id="max"><a href="#max"><code>max(a: f64, b: f64) -&gt; f64</code></a></h3>
+<p>The larger of two numbers. For an array, use <code>max_list</code>.</p>
+<pre class="mylo"><code>print(min(3, 7))
+print(max(3, 7))</code></pre>
+<pre class="out"><code>3
+7</code></pre>
+</article>
+<article>
+<h3 id="clamp"><a href="#clamp"><code>clamp(x: f64, low: f64, high: f64) -&gt; f64</code></a></h3>
+<p>Keeps a number between two others.</p>
+<pre class="mylo"><code>print(clamp(15, 0, 10))</code></pre>
+<pre class="out"><code>10</code></pre>
+</article>
+<article>
+<h3 id="mix"><a href="#mix"><code>mix(a: f64, b: f64, amount: f64) -&gt; f64</code></a></h3>
+<p>A point between <code>a</code> and <code>b</code>, where 0 is <code>a</code> and 1 is <code>b</code>.</p>
+<pre class="mylo"><code>print(mix(100, 200, 0.25))</code></pre>
+<pre class="out"><code>125</code></pre>
+</article>
+<article>
+<h3 id="distance"><a href="#distance"><code>distance(x1: f64, y1: f64, x2: f64, y2: f64) -&gt; f64</code></a></h3>
+<p>The distance between two points.</p>
+<pre class="mylo"><code>print(distance(0, 0, 3, 4))</code></pre>
+<pre class="out"><code>5</code></pre>
+</article>
+<article>
+<h3 id="sin"><a href="#sin"><code>sin(angle: f64) -&gt; f64</code></a></h3>
+<p>The sine. Angles are in radians.</p>
+</article>
+<article>
+<h3 id="cos"><a href="#cos"><code>cos(angle: f64) -&gt; f64</code></a></h3>
+<p>The cosine.</p>
+</article>
+<article>
+<h3 id="tan"><a href="#tan"><code>tan(angle: f64) -&gt; f64</code></a></h3>
+<p>The tangent.</p>
+</article>
+<article>
+<h3 id="atan"><a href="#atan"><code>atan(x: f64) -&gt; f64</code></a></h3>
+<p>The angle whose tangent is <code>x</code>.</p>
+</article>
+<article>
+<h3 id="atan2"><a href="#atan2"><code>atan2(y: f64, x: f64) -&gt; f64</code></a></h3>
+<p>The angle from the origin to a point. <code>y</code> comes first.</p>
+<pre class="mylo"><code>PI: f64 = atan2(0, -1)
+print(PI)
+print(sin(PI / 2))
+print(cos(0))
+print(tan(0))
+print(atan(1) * 4)</code></pre>
+<pre class="out"><code>3.14159
+1
+1
+0
+3.14159</code></pre>
+</article>
+</section>
+<section>
+<h2 id="random"><a href="#random">Random numbers</a></h2>
+<article>
+<h3 id="rand"><a href="#rand"><code>rand() -&gt; f64</code></a></h3>
+<p>A number from 0 to 1.</p>
+</article>
+<article>
+<h3 id="rand_normal"><a href="#rand_normal"><code>rand_normal() -&gt; f64</code></a></h3>
+<p>A number around 0, from a normal distribution with a standard deviation of 1.</p>
+</article>
+<article>
+<h3 id="seed"><a href="#seed"><code>seed(value: f64)</code></a></h3>
+<p>Chooses the sequence. The same seed gives the same numbers on the same system.</p>
+<pre class="mylo"><code>seed(clock() * 1000)
+dice: i32 = floor(rand() * 5.99) + 1
+print(dice &gt;= 1 &amp;&amp; dice &lt;= 6)
+
+seed(1)
+a: f64 = rand_normal()
+seed(1)
+print(rand_normal() == a)</code></pre>
+<pre class="out"><code>1
+1</code></pre>
+</article>
+<article>
+<h3 id="noise"><a href="#noise"><code>noise(x: f64, y: f64, z: f64) -&gt; f64</code></a></h3>
+<p>Smooth random values (Perlin noise), from about -1 to 1. Nearby points give similar values. It's 0 at whole numbers.</p>
+<pre class="mylo"><code>print(noise(0.5, 0.5, 0))</code></pre>
+<pre class="out"><code>-0.25</code></pre>
+</article>
+</section>
+<section>
+<h2 id="strings"><a href="#strings">Strings</a></h2>
+<p>Strings also have <a href="language.html#strings">slices and f-strings</a>.</p>
+<article>
+<h3 id="split"><a href="#split"><code>split(text: string, by: string) -&gt; string[]</code></a></h3>
+<p>Cuts text wherever <code>by</code> appears. An empty <code>by</code> gives every letter.</p>
+<pre class="mylo"><code>print(split("red,green", ","))
+print(split("dog", ""))</code></pre>
+<pre class="out"><code>["red", "green"]
+["d", "o", "g"]</code></pre>
+</article>
+<article>
+<h3 id="contains"><a href="#contains"><code>contains(where, what) -&gt; bool</code></a></h3>
+<p>True if a string has this text, an array this item, or a map this key.</p>
+<pre class="mylo"><code>print(contains("sausage", "sag"))
+print(contains([1, 2], 5))
+print(contains({"age" = 3}, "age"))</code></pre>
+<pre class="out"><code>1
+0
+1</code></pre>
+</article>
+<article>
+<h3 id="where"><a href="#where"><code>where(in, what) -&gt; i32</code></a></h3>
+<p>The position of the first match in a string or array, or -1.</p>
+<pre class="mylo"><code>print(where("sausage", "s"))
+print(where([5, 6, 7], 7))
+print(where([5, 6, 7], 1))</code></pre>
+<pre class="out"><code>0
+2
+-1</code></pre>
+</article>
+<article>
+<h3 id="ord"><a href="#ord"><code>ord(text: string) -&gt; i32</code></a></h3>
+<p>The code of the first letter.</p>
+</article>
+<article>
+<h3 id="chr"><a href="#chr"><code>chr(code: i32) -&gt; string</code></a></h3>
+<p>The letter with a code from 0 to 255.</p>
+<pre class="mylo"><code>print(ord("A"))
+print(chr(ord("A") + 1))</code></pre>
+<pre class="out"><code>65
+B</code></pre>
+</article>
+</section>
+<section>
+<h2 id="arrays"><a href="#arrays">Arrays and maps</a></h2>
+<p>Arrays also have <a href="language.html#arrays">joining, slices and maths</a>.</p>
+<article>
+<h3 id="list"><a href="#list"><code>list(size: i32) -&gt; array</code></a></h3>
+<p>An array of zeros.</p>
+<pre class="mylo"><code>board: i32[] = list(4)
+print(board)</code></pre>
+<pre class="out"><code>[0, 0, 0, 0]</code></pre>
+</article>
+<article>
+<h3 id="range"><a href="#range"><code>range(first: f64, step: f64, last: f64) -&gt; array</code></a></h3>
+<p>Counts in steps. The step is in the middle, and the last number is included.</p>
+<pre class="mylo"><code>print(range(0, 5, 20))
+print(range(3, -1, 1))</code></pre>
+<pre class="out"><code>[0, 5, 10, 15, 20]
+[3, 2, 1]</code></pre>
+</article>
+<article>
+<h3 id="filter"><a href="#filter"><code>filter(items, function: string) -&gt; array</code></a></h3>
+<p>The items a function returns true for.</p>
+<pre class="mylo"><code>fn is_big(n: i32) -&gt; bool { ret n &gt; 2 }
+print(filter([1, 2, 3, 4], "is_big"))</code></pre>
+<pre class="out"><code>[3, 4]</code></pre>
+</article>
+<article>
+<h3 id="param_filter"><a href="#param_filter"><code>param_filter(items, function: string, value) -&gt; array</code></a></h3>
+<p>Like <code>filter</code>, and passes the function an extra value.</p>
+<pre class="mylo"><code>fn is_over(n: i32, limit: i32) -&gt; bool { ret n &gt; limit }
+print(param_filter([1, 2, 3, 4], "is_over", 3))</code></pre>
+<pre class="out"><code>[4]</code></pre>
+</article>
+<article>
+<h3 id="for_list"><a href="#for_list"><code>for_list(items, function: string) -&gt; array</code></a></h3>
+<p>What a function returns for each item.</p>
+<pre class="mylo"><code>fn double(n: i32) -&gt; i32 { ret n * 2 }
+print(for_list([1, 2, 3], "double"))</code></pre>
+<pre class="out"><code>[2, 4, 6]</code></pre>
+</article>
+<article>
+<h3 id="min_list"><a href="#min_list"><code>min_list(numbers) -&gt; f64</code></a></h3>
+<p>The smallest number in an array.</p>
+</article>
+<article>
+<h3 id="max_list"><a href="#max_list"><code>max_list(numbers) -&gt; f64</code></a></h3>
+<p>The largest number in an array.</p>
+<pre class="mylo"><code>print(min_list([3, 1, 2]))
+print(max_list([3, 1, 2]))</code></pre>
+<pre class="out"><code>1
+3</code></pre>
+</article>
+<article>
+<h3 id="any"><a href="#any"><code>any(items) -&gt; bool</code></a></h3>
+<p>True if any item isn't 0.</p>
+</article>
+<article>
+<h3 id="all"><a href="#all"><code>all(items) -&gt; bool</code></a></h3>
+<p>True if no item is 0.</p>
+<pre class="mylo"><code>print(any([0, 1]))
+print(all([0, 1]))</code></pre>
+<pre class="out"><code>1
+0</code></pre>
+</article>
+<article>
+<h3 id="remove"><a href="#remove"><code>remove(from, key)</code></a></h3>
+<p>Takes a key out of a map, or a position out of an array. It changes the one you give it.</p>
+<pre class="mylo"><code>ages: map = {"Mylo" = 3, "Rex" = 5}
+remove(ages, "Rex")
+print(ages)
+
+n: i32[] = [10, 20, 30]
+remove(n, 1)
+print(n)</code></pre>
+<pre class="out"><code>{Mylo: 3}
+[10, 30]</code></pre>
+<p class="note">In 0.4.1 and older, it does nothing to typed arrays such as <code>i32[]</code>.</p>
+</article>
+<article>
+<h3 id="add"><a href="#add"><code>add(items: array, position: i32, value) -&gt; array</code></a></h3>
+<p>A new array with a value put in. The one you give it doesn't change.</p>
+<pre class="mylo"><code>letters: array = ["a", "c"]
+letters = add(letters, 1, "b")
+print(letters)</code></pre>
+<pre class="out"><code>["a", "b", "c"]</code></pre>
+<p class="note">In 0.4.1 and older, typed arrays such as <code>i32[]</code> give an error.</p>
+</article>
+</section>
+<section>
+<h2 id="files"><a href="#files">Files</a></h2>
+<p>Paths are relative to the folder you run <code>mylo</code> from.</p>
+<article>
+<h3 id="read_lines"><a href="#read_lines"><code>read_lines(path: string) -&gt; string[]</code></a></h3>
+<p>Each line of a text file. A missing file gives an empty array.</p>
+</article>
+<article>
+<h3 id="write_file"><a href="#write_file"><code>write_file(path: string, text: string, mode: string) -&gt; bool</code></a></h3>
+<p>Writes text. <code>"w"</code> replaces the file and <code>"a"</code> adds to it. False if it can't.</p>
+<pre class="mylo"><code>write_file("pets.txt", "dog\n", "w")
+write_file("pets.txt", "cat\n", "a")
+print(read_lines("pets.txt"))
+print(write_file("no/such/folder.txt", "", "w"))</code></pre>
+<pre class="out"><code>["dog", "cat"]
+0</code></pre>
+</article>
+<article>
+<h3 id="read_bytes"><a href="#read_bytes"><code>read_bytes(path: string, size: i32) -&gt; u8[]</code></a></h3>
+<p>A whole file as bytes. Use 1 for <code>size</code>.</p>
+</article>
+<article>
+<h3 id="write_bytes"><a href="#write_bytes"><code>write_bytes(path: string, bytes) -&gt; bool</code></a></h3>
+<p>Writes an array of bytes.</p>
+<pre class="mylo"><code>write_bytes("data.bin", [1, 2, 255])
+data: u8[] = read_bytes("data.bin", 1)
+print(data[2])</code></pre>
+<pre class="out"><code>255</code></pre>
+</article>
+<article>
+<h3 id="list_dir"><a href="#list_dir"><code>list_dir(folder: string, ending: string) -&gt; string[]</code></a></h3>
+<p>The names in a folder that end with some text. Use <code>""</code> for all of them.</p>
+<pre class="mylo"><code>write_file("one.log", "", "w")
+print(list_dir(".", ".log"))</code></pre>
+<pre class="out"><code>["one.log"]</code></pre>
+</article>
+<h3 id="streams"><a href="#streams">Writing a large file</a></h3>
+<p>These write a piece at a time, so the whole file is never in memory.</p>
+<article>
+<h3 id="file_open"><a href="#file_open"><code>file_open(path: string, mode: string) -&gt; i32</code></a></h3>
+<p>Opens a file to write (<code>"w"</code>) or add to (<code>"a"</code>). Returns its number for the functions below, or -1.</p>
+</article>
+<article>
+<h3 id="file_write"><a href="#file_write"><code>file_write(file: i32, value)</code></a></h3>
+<p>Writes a string or number, with no new line.</p>
+</article>
+<article>
+<h3 id="file_write_pixel"><a href="#file_write_pixel"><code>file_write_pixel(file: i32, r: i32, g: i32, b: i32)</code></a></h3>
+<p>Writes a colour as text, for PPM pictures.</p>
+</article>
+<article>
+<h3 id="file_write_row"><a href="#file_write_row"><code>file_write_row(file: i32, colors: i32[], count: i32)</code></a></h3>
+<p>Writes <code>count</code> colours from an array of red, green, blue, red and so on, then a new line.</p>
+</article>
+<article>
+<h3 id="file_flush"><a href="#file_flush"><code>file_flush(file: i32)</code></a></h3>
+<p>Makes sure what's written so far is on disk.</p>
+</article>
+<article>
+<h3 id="file_close"><a href="#file_close"><code>file_close(file: i32)</code></a></h3>
+<p>Finishes the file.</p>
+<pre class="mylo"><code>file: i32 = file_open("flag.ppm", "w")
+file_write(file, "P3\n3 1\n255\n")
+file_write_pixel(file, 0, 0, 255)
+file_write_row(file, [255, 255, 255, 255, 0, 0], 2)
+file_flush(file)
+file_close(file)
+print(len(read_lines("flag.ppm")))</code></pre>
+<pre class="out"><code>4</code></pre>
+</article>
+</section>
+<section>
+<h2 id="programs"><a href="#programs">Time and programs</a></h2>
+<article>
+<h3 id="clock"><a href="#clock"><code>clock() -&gt; f64</code></a></h3>
+<p>Seconds since some fixed moment. Take one from another to time something.</p>
+</article>
+<article>
+<h3 id="sleep"><a href="#sleep"><code>sleep(milliseconds: i32)</code></a></h3>
+<p>Waits.</p>
+<pre class="mylo"><code>start: f64 = clock()
+sleep(50)
+print(clock() - start &gt;= 0.05)</code></pre>
+<pre class="out"><code>1</code></pre>
+</article>
+<article>
+<h3 id="system"><a href="#system"><code>system(command: string) -&gt; string[]</code></a></h3>
+<p>Runs a command and waits. Returns what it printed, then its errors.</p>
+<pre class="mylo"><code>result: string[] = system("echo hello")
+print(contains(result[0], "hello"))</code></pre>
+<pre class="out"><code>1</code></pre>
+</article>
+<article>
+<h3 id="system_thread"><a href="#system_thread"><code>system_thread(command: string, name: string) -&gt; bool</code></a></h3>
+<p>Starts a command and carries on. Give it a name to ask after it.</p>
+</article>
+<article>
+<h3 id="get_job"><a href="#get_job"><code>get_job(name: string)</code></a></h3>
+<p>1 while it runs, or -1 if there's no such job. When it's done, the same array as <code>system</code>.</p>
+<pre class="mylo"><code>system_thread("echo done", "job")
+for (type(get_job("job")) == "i32") { sleep(10) }
+print(get_job("no such job"))</code></pre>
+<pre class="out"><code>-1</code></pre>
+<p class="note">Never build a command from text that someone else typed. It can run anything.</p>
+</article>
+</section>
+<section>
+<h2 id="keys"><a href="#keys">Terminal keys</a></h2>
+<p>These read single keys, without waiting for Enter. For a line of text, use <code>input</code>.</p>
+<article>
+<h3 id="cget"><a href="#cget"><code>cget(wait: bool) -&gt; string</code></a></h3>
+<p>The next key. With <code>false</code>, it returns <code>""</code> if none is waiting.</p>
+</article>
+<article>
+<h3 id="kbhit"><a href="#kbhit"><code>kbhit() -&gt; bool</code></a></h3>
+<p>True if a key is waiting.</p>
+</article>
+<article>
+<h3 id="get_keys"><a href="#get_keys"><code>get_keys() -&gt; string[]</code></a></h3>
+<p>Every key pressed since the last call. Special keys are <code>[UP]</code>, <code>[DOWN]</code>, <code>[LEFT]</code>, <code>[RIGHT]</code>, <code>[ENTER]</code> and <code>[ESC]</code>.</p>
+<pre class="mylo" data-run="build"><code>x: i32 = 0
+playing: bool = true
+for (playing) {
+    for (key in get_keys()) {
+        if (key == "[LEFT]") { x = x - 1 }
+        if (key == "[RIGHT]") { x = x + 1 }
+        if (key == "q") { playing = false }
+    }
+    print(x)
+    sleep(100)
+}</code></pre>
+</article>
+</section>
+<section>
+<h2 id="threads"><a href="#threads">Threads</a></h2>
+<p>Each worker runs one function in its own copy of the VM. Workers don't share variables. They pass values through the <strong>bus</strong>, which is safe to use from any of them.</p>
+<article>
+<h3 id="create_worker"><a href="#create_worker"><code>create_worker(function: string) -&gt; i32</code></a></h3>
+<p>Starts a function in a new thread. Returns the worker's number, or -1 if there are 128 already.</p>
+</article>
+<article>
+<h3 id="check_worker"><a href="#check_worker"><code>check_worker(worker: i32) -&gt; i32</code></a></h3>
+<p>1 when it has finished, or 0 while it runs.</p>
+</article>
+<article>
+<h3 id="dock_worker"><a href="#dock_worker"><code>dock_worker(worker: i32)</code></a></h3>
+<p>Waits for a worker to finish. Do this for every worker.</p>
+</article>
+<article>
+<h3 id="bus_set"><a href="#bus_set"><code>bus_set(name: string, value)</code></a></h3>
+<p>Puts a value on the bus.</p>
+</article>
+<article>
+<h3 id="bus_get"><a href="#bus_get"><code>bus_get(name: string)</code></a></h3>
+<p>Takes a look at a value on the bus. 0 if it isn't there.</p>
+<pre class="mylo"><code>fn add_up() {
+    total: i64 = 0
+    for (i in 1...bus_get("limit")) { total = total + i }
+    bus_set("total", total)
+}
+
+bus_set("limit", 1000)
+worker: i32 = create_worker("add_up")
+dock_worker(worker)
+print(bus_get("total"))</code></pre>
+<pre class="out"><code>500500</code></pre>
+<p>To tell several workers apart, give each its own function or its own names on the bus.</p>
+</article>
+</section>
+<section>
+<h2 id="web"><a href="#web">Drawing in a browser</a></h2>
+<p>Mylo can serve a page and draw on it as your program runs. For a window instead, use <a href="pixel-window.html">PixelWindow</a>.</p>
+<article>
+<h3 id="web_init"><a href="#web_init"><code>web_init()</code></a></h3>
+<p>Serves <code>http://localhost:8080</code>, and waits for a browser to open it. Only your own computer can connect.</p>
+<p class="note">In 0.4.1 and older, others on your network can connect too.</p>
+</article>
+<article>
+<h3 id="web_status"><a href="#web_status"><code>web_status(wait: bool) -&gt; bool</code></a></h3>
+<p>True while the browser is connected. With <code>true</code>, it waits for one.</p>
+</article>
+<article>
+<h3 id="web_clr"><a href="#web_clr"><code>web_clr()</code></a></h3>
+<p>Clears the page.</p>
+</article>
+<article>
+<h3 id="web_rect"><a href="#web_rect"><code>web_rect(x: f64, y: f64, width: f64, height: f64, color: string)</code></a></h3>
+<p>A filled rectangle. Colours are written as in CSS, such as <code>"red"</code> or <code>"#76bbdd"</code>.</p>
+</article>
+<article>
+<h3 id="web_circle"><a href="#web_circle"><code>web_circle(x: f64, y: f64, radius: f64, color: string)</code></a></h3>
+<p>A filled circle.</p>
+</article>
+<article>
+<h3 id="web_line"><a href="#web_line"><code>web_line(x1: f64, y1: f64, x2: f64, y2: f64, width: f64, color: string)</code></a></h3>
+<p>A line.</p>
+</article>
+<article>
+<h3 id="web_triangle"><a href="#web_triangle"><code>web_triangle(x1: f64, y1: f64, x2: f64, y2: f64, x3: f64, y3: f64, color: string)</code></a></h3>
+<p>A filled triangle.</p>
+</article>
+<article>
+<h3 id="web_text"><a href="#web_text"><code>web_text(text: string, x: f64, y: f64, size: f64)</code></a></h3>
+<p>Text, in the colour of the last shape.</p>
+<pre class="mylo" data-run="web"><code>web_init()
+web_clr()
+web_rect(0, 0, 400, 200, "#eff6fa")
+web_circle(100, 100, 40, "#76bbdd")
+web_line(150, 100, 250, 100, 4, "#132f57")
+web_triangle(260, 80, 260, 120, 300, 100, "#132f57")
+web_text("Hello", 320, 105, 20)
+print(web_status(false))</code></pre>
+<pre class="out"><code>Mylo Display active: http://localhost:8080
+Waiting for browser connection...
+Visual Stream Connected!
+1</code></pre>
+<p class="note">Anyone on your network can open this page while the program runs.</p>
+</article>
+</section>
+<section>
+<h2 id="names"><a href="#names">Calling by name</a></h2>
+<article>
+<h3 id="call"><a href="#call"><code>call(function: string, arguments: array)</code></a></h3>
+<p>Calls a function from its name.</p>
+</article>
+<article>
+<h3 id="function_exists"><a href="#function_exists"><code>function_exists(function: string) -&gt; bool</code></a></h3>
+<p>True if there's a function with this name.</p>
+<pre class="mylo"><code>fn bark(times: i32) {
+    for (i in 1...times) { print("Woof") }
+}
+if (function_exists("bark")) { call("bark", [2]) }</code></pre>
+<pre class="out"><code>Woof
+Woof</code></pre>
+</article>
+</section>
+<section>
+<h2 id="bits"><a href="#bits">Bits</a></h2>
+<article>
+<h3 id="bit_and"><a href="#bit_and"><code>bit_and(a: i64, b: i64) -&gt; i64</code></a></h3>
+<p>Bits set in both.</p>
+</article>
+<article>
+<h3 id="bit_or"><a href="#bit_or"><code>bit_or(a: i64, b: i64) -&gt; i64</code></a></h3>
+<p>Bits set in either.</p>
+</article>
+<article>
+<h3 id="bit_xor"><a href="#bit_xor"><code>bit_xor(a: i64, b: i64) -&gt; i64</code></a></h3>
+<p>Bits set in only one.</p>
+</article>
+<article>
+<h3 id="bit_not"><a href="#bit_not"><code>bit_not(a: i64) -&gt; i64</code></a></h3>
+<p>Every bit flipped.</p>
+</article>
+<article>
+<h3 id="bit_shl"><a href="#bit_shl"><code>bit_shl(a: i64, places: i64) -&gt; i64</code></a></h3>
+<p>Bits moved left.</p>
+</article>
+<article>
+<h3 id="bit_shr"><a href="#bit_shr"><code>bit_shr(a: i64, places: i64) -&gt; i64</code></a></h3>
+<p>Bits moved right.</p>
+</article>
+<article>
+<h3 id="popcount"><a href="#popcount"><code>popcount(a: i64) -&gt; i32</code></a></h3>
+<p>How many bits are set.</p>
+<pre class="mylo"><code>print(bit_and(0x0C, 0x0A))
+print(bit_or(12, 10))
+print(bit_xor(12, 10))
+print(bit_not(0))
+print(bit_shl(1, 4))
+print(bit_shr(16, 2))
+print(popcount(7))</code></pre>
+<pre class="out"><code>8
+14
+6
+-1
+16
+4
+3</code></pre>
+</article>
+</section>
+<footer>
+<div class="dog" role="img" aria-label="A very long sausage dog"><i></i><i></i><i></i></div>
+<p>Mylo is <a href="https://github.com/bl1tmaps/mylo-lang/blob/main/LICENSE.txt">MIT licensed</a>. Something wrong? <a href="https://github.com/bl1tmaps/mylo-lang/issues">Open an issue</a>.</p>
+</footer>
+</main>
+</div>
+</body>
+</html>

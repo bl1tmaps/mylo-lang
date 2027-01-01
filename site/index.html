@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mylo programming language</title>
+<meta name="description" content="Mylo is a small, typed scripting language written in C, with plotting, 2D graphics and direct calls to C.">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
+</head>
+<body class="home">
+<a class="skip" href="#main">Skip to the page</a>
+<div class="site">
+<div class="to-menu"><a href="index.html"><img src="img/mylo.svg" alt="Mylo" width="713" height="263"></a> <a href="#menu">Menu</a></div>
+<nav id="menu">
+    <a href="index.html"><img src="img/mylo.svg" alt="Mylo" width="713" height="263"></a>
+    <p>Start</p>
+    <ul>
+        <li><a href="download.html">Download</a></li>
+        <li><a href="tutorial-1.html">1. First steps</a></li>
+        <li><a href="tutorial-2.html">2. Count words</a></li>
+        <li><a href="tutorial-3.html">3. Make Pong</a></li>
+        <li><a href="tutorial-4.html">4. Plot data</a></li>
+        <li><a href="tutorial-5.html">5. Call C</a></li>
+    </ul>
+    <p>Reference</p>
+    <ul>
+        <li><a href="language.html">Language</a></li>
+        <li><a href="stdlib.html">Standard library</a></li>
+        <li><a href="c.html">Using C</a></li>
+        <li><a href="tools.html">Tools</a></li>
+    </ul>
+    <p>Modules</p>
+    <ul>
+        <li><a href="modules.html">Overview</a></li>
+        <li><a href="pixel-window.html">PixelWindow</a></li>
+        <li><a href="plot.html">Plotting</a></li>
+        <li><a href="raylib.html">raylib</a></li>
+        <li><a href="gtk.html">GTK</a></li>
+    </ul>
+    <p>More</p>
+    <ul>
+        <li><a href="examples.html">Examples</a></li>
+        <li><a href="https://github.com/bl1tmaps/mylo-lang">GitHub</a></li>
+    </ul>
+</nav>
+<main id="main">
+<img class="hero" src="img/mylo.svg" alt="Mylo, with a blue sausage dog" width="713" height="263">
+<h1>A small typed language that talks to C</h1>
+<p class="lead">Mylo is a scripting language written in C. Write a script, run it, and call C when you need it.</p>
+<p class="buttons"><a class="button" href="download.html">Download Mylo</a> <a href="tutorial-1.html">Write your first program</a></p>
+<pre class="mylo" data-name="dogs.mylo"><code>struct Dog {
+    name: string,
+    length: f64
+
+    fn describe(self) {
+        print(f"{self.name} is {self.length} cm long")
+    }
+}
+
+dogs: Dog[] = [{name="Mylo", length=48}, {name="Rex", length=71.5}]
+for (dog: Dog in dogs) {
+    dog.describe()
+}</code></pre>
+<pre class="out"><code>Mylo is 48 cm long
+Rex is 71.5 cm long</code></pre>
+<h2 id="share"><a href="#share">Share it as one file</a></h2>
+<pre class="sh" data-test="mac"><code>mylo --bundle dogs.mylo
+./mylo_exe</code></pre>
+<pre class="out"><code>Successfully created standalone executable: mylo_exe
+Mylo is 48 cm long
+Rex is 71.5 cm long</code></pre>
+<p><code>mylo_exe</code> holds your program and Mylo. Whoever you send it to installs nothing, and you don't need a compiler. Games and plots <a href="tools.html#bundle">work too</a>.</p>
+<h2 id="what-you-get"><a href="#what-you-get">What you get</a></h2>
+<ul>
+    <li><strong>One small program.</strong> <code>mylo</code> is under 1 MB and needs nothing installed.</li>
+    <li><strong>C without glue code.</strong> Declare a C function and call it, or write C inside a script.</li>
+    <li><strong>No garbage collector.</strong> Memory lives in <a href="language.html#regions">regions</a> that you clear all at once.</li>
+    <li><strong>Graphics and plots.</strong> A pixel buffer in a window, and 2D and 3D plotting, come with it.</li>
+    <li><strong>An IDE and debugger.</strong> Breakpoints, variables and a view of the VM's memory.</li>
+</ul>
+<h2 id="looks"><a href="#looks">What it looks like</a></h2>
+<div class="pair">
+<figure><a href="examples.html#galaga"><img src="img/galaga.png" alt="A space shooter with rows of pixel-art aliens above a white ship" width="480" height="640" loading="lazy"></a><figcaption>Galaga, in 687 lines. <a href="examples.html#galaga">See the code</a></figcaption></figure>
+<div>
+<figure><a href="plot.html"><img src="img/surfaces.png" alt="Four 3D plots: a ripple with mesh lines, a smooth ripple, a wire mesh and a doughnut" width="1050" height="850" loading="lazy"></a><figcaption>3D surfaces. <a href="plot.html">See plotting</a></figcaption></figure>
+<figure><a href="tools.html#ide"><img src="img/ide.png" alt="Mylo IDE paused at a breakpoint, showing the script, variables and memory" width="1400" height="860" loading="lazy"></a><figcaption>Mylo IDE at a breakpoint. <a href="tools.html#ide">See the tools</a></figcaption></figure>
+</div>
+</div>
+<h2 id="before"><a href="#before">Before you choose it</a></h2>
+<p>Mylo is alpha. Expect bugs, and expect the language to change.</p>
+<ul>
+    <li>It's a bytecode interpreter with no JIT, so put heavy number work in <a href="c.html">C</a>.</li>
+    <li>Many type errors are only found when the line runs.</li>
+    <li>There's no package manager, and the standard library is small.</li>
+</ul>
+<p>The <a href="language.html#surprises">list of surprises</a> covers what's most likely to catch you out.</p>
+<p>Every example on this site is run against Mylo's source on each change, and its output compared with what you see here.</p>
+<footer>
+<div class="dog" role="img" aria-label="A very long sausage dog"><i></i><i></i><i></i></div>
+<p>Mylo is <a href="https://github.com/bl1tmaps/mylo-lang/blob/main/LICENSE.txt">MIT licensed</a>. Something wrong? <a href="https://github.com/bl1tmaps/mylo-lang/issues">Open an issue</a>.</p>
+</footer>
+</main>
+</div>
+</body>
+</html>

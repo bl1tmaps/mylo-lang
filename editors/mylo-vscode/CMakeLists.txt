@@ -14,6 +14,7 @@ set(CORE_SRC
     ../../src/utils.c
     ../../src/debug_adapter.c
     ../../src/mylolib.c
+    ../../src/vm_options.c
 )
 
 # Build mylo

@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Language - Mylo</title>
+<meta name="description" content="The whole Mylo language on one page: variables, types, loops, functions, arrays, structs, maps and regions.">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<div class="site">
+<div class="to-menu"><a href="index.html"><img src="img/mylo.svg" alt="Mylo" width="713" height="263"></a> <a href="#menu">Menu</a></div>
+<nav id="menu">
+    <a href="index.html"><img src="img/mylo.svg" alt="Mylo" width="713" height="263"></a>
+    <p>Start</p>
+    <ul>
+        <li><a href="download.html">Download</a></li>
+        <li><a href="tutorial-1.html">1. First steps</a></li>
+        <li><a href="tutorial-2.html">2. Count words</a></li>
+        <li><a href="tutorial-3.html">3. Make Pong</a></li>
+        <li><a href="tutorial-4.html">4. Plot data</a></li>
+        <li><a href="tutorial-5.html">5. Call C</a></li>
+    </ul>
+    <p>Reference</p>
+    <ul>
+        <li><a href="language.html">Language</a></li>
+        <li><a href="stdlib.html">Standard library</a></li>
+        <li><a href="c.html">Using C</a></li>
+        <li><a href="tools.html">Tools</a></li>
+    </ul>
+    <p>Modules</p>
+    <ul>
+        <li><a href="modules.html">Overview</a></li>
+        <li><a href="pixel-window.html">PixelWindow</a></li>
+        <li><a href="plot.html">Plotting</a></li>
+        <li><a href="raylib.html">raylib</a></li>
+        <li><a href="gtk.html">GTK</a></li>
+    </ul>
+    <p>More</p>
+    <ul>
+        <li><a href="examples.html">Examples</a></li>
+        <li><a href="https://github.com/bl1tmaps/mylo-lang">GitHub</a></li>
+    </ul>
+</nav>
+<main id="main">
+<h1>Language</h1>
+<p class="lead">The whole language on one page. New to it? Start with the <a href="tutorial-1.html">tutorial</a>.</p>
+<ul class="contents">
+    <li><a href="#variables">Variables</a></li>
+    <li><a href="#types">Types</a></li>
+    <li><a href="#operators">Numbers and operators</a></li>
+    <li><a href="#strings">Strings</a></li>
+    <li><a href="#if">If</a></li>
+    <li><a href="#loops">Loops</a></li>
+    <li><a href="#functions">Functions</a></li>
+    <li><a href="#arrays">Arrays</a></li>
+    <li><a href="#array-maths">Array maths</a></li>
+    <li><a href="#structs">Structs</a></li>
+    <li><a href="#enums">Enums</a></li>
+    <li><a href="#maps">Maps</a></li>
+    <li><a href="#bytes">Bytes</a></li>
+    <li><a href="#modules">Modules and files</a></li>
+    <li><a href="#regions">Regions</a></li>
+    <li><a href="#surprises">Surprises</a></li>
+</ul>
+<h2 id="variables"><a href="#variables">Variables</a></h2>
+<p>Give a name, a type and a value:</p>
+<pre class="mylo"><code>count: i32 = 42
+name: string = "Mylo"
+count = count + 1
+print(count)</code></pre>
+<pre class="out"><code>43</code></pre>
+<p>You can't use a name before declaring it, or declare it twice in the same place.</p>
+<pre class="mylo" data-fails><code>count = 5</code></pre>
+<pre class="out"><code>Variable 'count' is not declared (what is 'count'?)</code></pre>
+<p>A variable lasts until the end of the <code>{ }</code> it's in. An inner one can share a name with an outer one:</p>
+<pre class="mylo"><code>x: i32 = 1
+{
+    x: i32 = 2
+    print(x)
+}
+print(x)</code></pre>
+<pre class="out"><code>2
+1</code></pre>
+<p>Comments are <code>// to the end of the line</code> or <code>/* between these */</code>.</p>
+<h2 id="types"><a href="#types">Types</a></h2>
+<div class="wide"><table>
+<tr><th>Type</th><th>Holds</th></tr>
+<tr><td><code>i8</code> <code>i16</code> <code>i32</code> <code>i64</code></td><td>Whole numbers</td></tr>
+<tr><td><code>u8</code> <code>u16</code> <code>u32</code> <code>u64</code></td><td>Whole numbers from 0. <code>byte</code> is <code>u8</code></td></tr>
+<tr><td><code>f32</code> <code>f64</code></td><td>Numbers with a fraction</td></tr>
+<tr><td><code>bool</code></td><td><code>true</code> or <code>false</code>, which print as 1 and 0</td></tr>
+<tr><td><code>string</code></td><td>Text. <code>str</code> is the same</td></tr>
+<tr><td><code>i32[]</code>, <code>string[]</code>, <code>Dog[]</code></td><td>An <a href="#arrays">array</a> of that type</td></tr>
+<tr><td><code>map</code></td><td>Values <a href="#maps">looked up by name</a></td></tr>
+<tr><td><code>array</code></td><td>An array of anything</td></tr>
+<tr><td><code>any</code></td><td>Anything</td></tr>
+</table></div>
+<p>Storing a number in a type that's too small drops what doesn't fit, without an error:</p>
+<pre class="mylo"><code>whole: i32 = 3.7
+small: u8 = 300
+print(whole)
+print(small)</code></pre>
+<pre class="out"><code>3
+44</code></pre>
+<p>Every number is worked out as an <code>f64</code>. An <code>i64</code> is exact only up to 9,007,199,254,740,992.</p>
+<p>Some wrong types are caught before the program starts:</p>
+<pre class="mylo" data-fails><code>count: i32 = 5
+count = "five"</code></pre>
+<pre class="out"><code>Type mismatch: cannot assign string to non-string 'count'</code></pre>
+<p>Others stop it when it reaches the line:</p>
+<pre class="mylo" data-fails><code>fn half(n: i32) -&gt; f64 { ret n / 2 }
+print(half("six"))</code></pre>
+<pre class="out"><code>Runtime Error: Type Mismatch: Expected Number</code></pre>
+<h2 id="operators"><a href="#operators">Numbers and operators</a></h2>
+<pre class="mylo"><code>print(7 / 2)
+print(floor(7 / 2))
+print(7 % 3)
+print(2 + 3 * 4)</code></pre>
+<pre class="out"><code>3.5
+3
+1
+14</code></pre>
+<p><code>/</code> always keeps the fraction. Use <code>floor</code> to drop it.</p>
+<div class="wide"><table>
+<tr><th>Operators</th><th></th></tr>
+<tr><td><code>+ - * / %</code></td><td>Arithmetic</td></tr>
+<tr><td><code>== != &lt; &lt;= &gt; &gt;=</code></td><td>Compare. They work on strings too</td></tr>
+<tr><td><code>&amp;&amp; ||</code></td><td>And, or. The right side only runs if it's needed</td></tr>
+<tr><td><code>+= -= *= /= %=</code></td><td>Change a value: <code>n += 5</code> is <code>n = n + 5</code></td></tr>
+<tr><td><code>++ --</code></td><td>Add 1, or take 1 away</td></tr>
+</table></div>
+<pre class="mylo"><code>n: i32[] = [1, 2]
+n[0] += 5
+n[1]++
+print(n)
+
+i: i32 = 2
+if (i &lt; len(n) &amp;&amp; n[i] &gt; 0) { print("positive") }</code></pre>
+<pre class="out"><code>[6, 3]</code></pre>
+<p>They change variables, array items, map values and struct fields. <code>n++</code> goes on its own, not inside another expression.</p>
+<p class="note">In 0.4.1 and older, <code>+=</code> and <code>++</code> do nothing, and both sides of <code>&amp;&amp;</code> and <code>||</code> always run. Use a newer release.</p>
+<p>There's no <code>!</code>, so write <code>ready == false</code>. Bit operations are <a href="stdlib.html#bits">functions</a>.</p>
+<p>Choose between two values with <code>? else</code>:</p>
+<pre class="mylo"><code>age: i32 = 3
+stage: string = age &lt; 2 ? "puppy" else "dog"
+print(stage)</code></pre>
+<pre class="out"><code>dog</code></pre>
+<h2 id="strings"><a href="#strings">Strings</a></h2>
+<pre class="mylo"><code>name: string = "Mylo"
+print("Hello, " + name)
+print(f"{name} has {len(name)} letters, and 2 + 2 is {2 + 2}")
+print(name[0])
+print(name[1:2])
+print(name[-1])</code></pre>
+<pre class="out"><code>Hello, Mylo
+Mylo has 4 letters, and 2 + 2 is 4
+M
+yl
+o</code></pre>
+<ul>
+    <li><code>+</code> joins. A number joined to a string becomes text.</li>
+    <li><code>f"..."</code> fills in anything inside <code>{ }</code>.</li>
+    <li><code>[1:2]</code> is a slice. It <strong>includes</strong> both ends. <code>-1</code> is the last letter.</li>
+    <li><code>\n</code> is a new line, <code>\t</code> a tab, <code>\"</code> a quote and <code>\\</code> a backslash.</li>
+    <li>Lengths and positions count bytes, so <code>é</code> counts as 2.</li>
+</ul>
+<p>Go through the letters with a <a href="#loops">loop</a>:</p>
+<pre class="mylo"><code>for (letter in "dog") {
+    print(letter)
+}</code></pre>
+<pre class="out"><code>d
+o
+g</code></pre>
+<p class="note">In 0.4.1 and older this crashes. Use <code>split("dog", "")</code> there.</p>
+<h2 id="if"><a href="#if">If</a></h2>
+<pre class="mylo"><code>age: i32 = 7
+if (age &lt; 1) {
+    print("puppy")
+} elif (age &lt; 8) {
+    print("adult")
+} else {
+    print("senior")
+}</code></pre>
+<pre class="out"><code>adult</code></pre>
+<p>It's <code>elif</code>, not <code>else if</code>. The brackets are always needed.</p>
+<p>Anything that isn't 0 is true. That includes every string, even <code>"0"</code>.</p>
+<h2 id="loops"><a href="#loops">Loops</a></h2>
+<p>Count, including both ends:</p>
+<pre class="mylo"><code>for (i in 1...3) { print(i) }
+for (i in 3...1) { print(i) }</code></pre>
+<pre class="out"><code>1
+2
+3
+3
+2
+1</code></pre>
+<p>Go through an array:</p>
+<pre class="mylo"><code>for (pet in ["dog", "cat"]) { print(pet) }</code></pre>
+<pre class="out"><code>dog
+cat</code></pre>
+<p>Repeat while something is true:</p>
+<pre class="mylo"><code>n: i32 = 20
+for (n &gt; 1) { n = n / 2 }
+print(n)</code></pre>
+<pre class="out"><code>1</code></pre>
+<p>Repeat until you stop it. <code>continue</code> skips to the next time round.</p>
+<pre class="mylo"><code>n: i32 = 0
+forever {
+    n = n + 1
+    if (n == 2) { continue }
+    if (n == 4) { break }
+    print(n)
+}</code></pre>
+<pre class="out"><code>1
+3</code></pre>
+<p>For other steps, use <a href="stdlib.html#range"><code>range</code></a>: <code>for (i in range(0, 5, 20))</code>.</p>
+<h2 id="functions"><a href="#functions">Functions</a></h2>
+<pre class="mylo"><code>fn area(width: f64, height: f64) -&gt; f64 {
+    ret width * height
+}
+print(area(3, 2.5))</code></pre>
+<pre class="out"><code>7.5</code></pre>
+<ul>
+    <li>Define a function above the code that calls it.</li>
+    <li><code>ret</code> returns a value. Leave out <code>-&gt; type</code> if there isn't one.</li>
+    <li>A parameter without a type takes anything.</li>
+    <li>Functions can use and change variables from outside.</li>
+</ul>
+<p>Numbers and strings are copied in. Arrays, maps and structs aren't, so changes to them are seen outside:</p>
+<pre class="mylo"><code>fn first_to_zero(list: i32[]) { list[0] = 0 }
+
+numbers: i32[] = [5, 6]
+first_to_zero(numbers)
+print(numbers)</code></pre>
+<pre class="out"><code>[0, 6]</code></pre>
+<p>To keep the original, pass a <a href="stdlib.html#copy">copy</a>: <code>first_to_zero(copy(numbers))</code>.</p>
+<p>Too few or too many arguments is an error, before the program starts:</p>
+<pre class="mylo" data-fails><code>fn area(width: f64, height: f64) -&gt; f64 { ret width * height }
+print(area(3))</code></pre>
+<pre class="out"><code>'area' takes 2 arguments, not 1</code></pre>
+<p class="note">0.4.1 and older don't count the arguments.</p>
+<p>To pass a function to another, give its name as a string: <code>filter(numbers, "is_even")</code>. See <a href="stdlib.html#filter"><code>filter</code></a> and <a href="stdlib.html#call"><code>call</code></a>.</p>
+<h2 id="arrays"><a href="#arrays">Arrays</a></h2>
+<pre class="mylo"><code>n: i32[] = [10, 20, 30, 40]
+n[0] = 5
+n = n + [50]
+print(n)
+print(n[-1])
+print(n[1:2])
+print(len(n))</code></pre>
+<pre class="out"><code>[5, 20, 30, 40, 50]
+50
+[20, 30]
+5</code></pre>
+<ul>
+    <li><code>+</code> joins two arrays. To add one item, put it in <code>[ ]</code>.</li>
+    <li><a href="stdlib.html#add"><code>add</code></a> puts an item in the middle, and <a href="stdlib.html#remove"><code>remove</code></a> takes one out.</li>
+    <li><code>-1</code> is the last item, <code>-2</code> the one before.</li>
+    <li>Slices include both ends.</li>
+    <li><code>[0...9]</code> makes an array of 0 to 9.</li>
+    <li><code>list(100)</code> makes 100 zeros.</li>
+</ul>
+<p class="note">In 0.4.1 and older, joining <code>[50]</code> to an <code>i32[]</code> or <code>f64[]</code> gives zeros. Use a newer release.</p>
+<p>Reading or writing past the end stops the program:</p>
+<pre class="mylo" data-fails><code>n: i32[] = [1, 2]
+n[2] = 9</code></pre>
+<pre class="out"><code>Runtime Error: Index OOB</code></pre>
+<p class="note">0.4.1 and older ignore a write past the end.</p>
+<p>An array of arrays is an <code>array</code>:</p>
+<pre class="mylo"><code>grid: array = [[1, 2], [3, 4]]
+print(grid[1][0])</code></pre>
+<pre class="out"><code>3</code></pre>
+<h2 id="array-maths"><a href="#array-maths">Array maths</a></h2>
+<p>An operator works on every item at once:</p>
+<pre class="mylo"><code>n: i32[] = [10, 20, 30]
+print(n * 2)
+print(100 - n)
+print(["cat", "dog"] + ".png")</code></pre>
+<pre class="out"><code>[20, 40, 60]
+[90, 80, 70]
+["cat.png", "dog.png"]</code></pre>
+<p>In releases after 0.4.1, <code>-</code>, <code>*</code>, <code>/</code> and <code>%</code> also work between two arrays of the same length:</p>
+<pre class="mylo"><code>price: f64[] = [2, 3]
+amount: f64[] = [10, 5]
+print(price * amount)</code></pre>
+<pre class="out"><code>[20, 15]</code></pre>
+<h2 id="structs"><a href="#structs">Structs</a></h2>
+<p>A struct groups values, and can have functions of its own. <code>self</code> is the one it's called on.</p>
+<pre class="mylo"><code>struct Dog {
+    name: string,
+    age: i32
+
+    fn birthday(self) {
+        self.age = self.age + 1
+    }
+}
+
+mylo: Dog = {name="Mylo", age=3}
+mylo.birthday()
+print(mylo.age)</code></pre>
+<pre class="out"><code>4</code></pre>
+<p>Fields you leave out start at 0.</p>
+<p>In a loop, give the variable its type, or its fields can't be read:</p>
+<pre class="mylo"><code>struct Dog {
+    name: string
+}
+dogs: Dog[] = [{name="Mylo"}]
+dogs = dogs + [{name="Rex"}]
+for (dog: Dog in dogs) {
+    print(dog.name)
+}</code></pre>
+<pre class="out"><code>Mylo
+Rex</code></pre>
+<p>Setting one struct to another makes a second name for the same thing, not a copy:</p>
+<pre class="mylo"><code>struct Dog {
+    age: i32
+}
+a: Dog = {age=3}
+b: Dog = a
+b.age = 9
+print(a.age)</code></pre>
+<pre class="out"><code>9</code></pre>
+<p>To copy one, use <a href="stdlib.html#copy"><code>copy(a)</code></a>.</p>
+<h2 id="enums"><a href="#enums">Enums</a></h2>
+<pre class="mylo"><code>enum Light {
+    red,
+    green
+}
+
+now: Light = Light::green
+if (now == Light::green) { print("Go") }
+print(now)
+for (light in Light) { print(light) }</code></pre>
+<pre class="out"><code>Go
+green
+red
+green</code></pre>
+<h2 id="maps"><a href="#maps">Maps</a></h2>
+<pre class="mylo"><code>ages: map = {"Mylo" = 3, "Rex" = 5}
+ages["Fido"] = 1
+ages["Mylo"] = 4
+print(ages["Mylo"])
+print(contains(ages, "Fido"))
+for (name in ages) {
+    print(f"{name} is {ages[name]}")
+}</code></pre>
+<pre class="out"><code>4
+1
+Mylo is 4
+Rex is 5
+Fido is 1</code></pre>
+<ul>
+    <li>Keys are strings. Values can be anything.</li>
+    <li>They stay in the order you added them.</li>
+    <li>A missing key gives <code>""</code>, so check with <code>contains</code> first.</li>
+    <li><code>remove(ages, "Rex")</code> takes one out.</li>
+</ul>
+<h2 id="bytes"><a href="#bytes">Bytes</a></h2>
+<p>A <code>u8[]</code> holds bytes. <code>b"..."</code> writes them as text, with <code>\x</code> for the rest:</p>
+<pre class="mylo"><code>data: u8[] = b"PNG\x0A"
+print(data[0])
+print(data[3])
+print(data)</code></pre>
+<pre class="out"><code>80
+10
+b"PNG\x0A"</code></pre>
+<h2 id="modules"><a href="#modules">Modules and files</a></h2>
+<p><code>mod</code> puts names in a group, and <code>::</code> looks inside it:</p>
+<pre class="mylo" data-name="shapes.mylo"><code>mod Shapes {
+    PI: f64 = 3.14159
+
+    fn circle(radius: f64) -&gt; f64 {
+        ret PI * radius * radius
+    }
+}</code></pre>
+<p><code>import</code> runs another file first, so you can use what it defines:</p>
+<pre class="mylo" data-name="main.mylo"><code>import "shapes.mylo"
+print(Shapes::circle(2))</code></pre>
+<pre class="out"><code>12.5664</code></pre>
+<p>Mylo looks beside your script, then in folders you add with <code>module_path("folder/")</code>, then in the <code>modules</code> folder beside <code>mylo</code>.</p>
+<p>Use <code>import native</code> for modules with <a href="c.html">compiled C</a> in them, such as <a href="pixel-window.html">PixelWindow</a>.</p>
+<p><code>embed(name, "file")</code> loads a file into a <code>u8[]</code> when the script is compiled.</p>
+<pre class="mylo"><code>embed(source, "shapes.mylo")
+print(len(source) &gt; 0)</code></pre>
+<pre class="out"><code>1</code></pre>
+<h2 id="regions"><a href="#regions">Regions</a></h2>
+<p>Mylo has no garbage collector. Arrays, maps and structs go in a <strong>region</strong>, and a region is emptied all at once.</p>
+<p>Outside a region, they last until the program ends. In a long loop, that adds up. Put a region around temporary work:</p>
+<pre class="mylo"><code>total: i32 = 0
+for (i in 1...1000) {
+    region {
+        row: i32[] = [0...99]
+        total = total + len(row)
+    }
+}
+print(total)</code></pre>
+<pre class="out"><code>100000</code></pre>
+<p>Each <code>row</code> is gone at the <code>}</code>. Using it afterwards is an error.</p>
+<p>A named region lasts until you <code>clear</code> it, so several functions can fill it:</p>
+<pre class="mylo"><code>region level
+
+fn load() {
+    level::enemies: i32[] = [3, 5, 8]
+}
+
+load()
+print(level::enemies)
+clear level</code></pre>
+<pre class="out"><code>[3, 5, 8]</code></pre>
+<p>After <code>clear</code>, the compiler refuses to use what was in it:</p>
+<pre class="mylo" data-fails><code>region level
+level::enemies: i32[] = [3, 5, 8]
+clear level
+print(level::enemies)</code></pre>
+<pre class="out"><code>Undefined var 'level_enemies'</code></pre>
+<p>Strings are different. Each new one is kept until the program ends, up to a limit you can <a href="tools.html#settings">raise</a>.</p>
+<h2 id="surprises"><a href="#surprises">Surprises</a></h2>
+<p>These catch people out. Each is how Mylo works today.</p>
+<h3 id="empty-range"><a href="#empty-range">Counting over an empty array runs twice</a></h3>
+<p><code>0...-1</code> counts down: 0, then -1.</p>
+<pre class="mylo"><code>empty: i32[] = []
+for (i in 0...len(empty) - 1) { print(i) }</code></pre>
+<pre class="out"><code>0
+-1</code></pre>
+<p>Use <code>for (item in empty)</code>, or check <code>len</code> first.</p>
+<h3 id="rounding"><a href="#rounding">Long numbers are rounded when printed</a></h3>
+<p>The value is exact. Only the text has 6 figures.</p>
+<pre class="mylo"><code>price: f64 = 1234567.89
+print(price)
+print(price - 1234567)</code></pre>
+<pre class="out"><code>1.23457e+06
+0.89</code></pre>
+<h3 id="loop-variable"><a href="#loop-variable">A loop can change an outer variable</a></h3>
+<p>If <code>i</code> exists already, <code>for (i in ...)</code> uses it:</p>
+<pre class="mylo"><code>i: i32 = 10
+for (i in 0...2) { }
+print(i)</code></pre>
+<pre class="out"><code>2</code></pre>
+<footer>
+<div class="dog" role="img" aria-label="A very long sausage dog"><i></i><i></i><i></i></div>
+<p>Mylo is <a href="https://github.com/bl1tmaps/mylo-lang/blob/main/LICENSE.txt">MIT licensed</a>. Something wrong? <a href="https://github.com/bl1tmaps/mylo-lang/issues">Open an issue</a>.</p>
+</footer>
+</main>
+</div>
+</body>
+</html>

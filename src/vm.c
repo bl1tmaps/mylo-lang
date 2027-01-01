@@ -34,7 +34,7 @@ const char *OP_NAMES[] = {
     "JMP", "JZ", "JNZ",
     "CALL", "RET",
     "PRN", "HLT", "CAT",
-    "ALLOC", "HSET", "HGET", "DUP",
+    "ALLOC", "HSET", "HGET", "DUP", "DUP2",
     "POP",
     "NATIVE",
     "ARR", "AGET", "ALEN", "SLICE",
@@ -49,8 +49,6 @@ const char *OP_NAMES[] = {
     "MONITOR",
     "CAST",
     "CHECK_TYPE",
-    "OR",
-    "AND",
     "RANGE","SCOPE_ENTER", "SCOPE_EXIT",
     "DEBUGGER",
     "PSH_ENUM",
@@ -1521,6 +1519,14 @@ static void exec_alloc_op(VM* vm, int op) {
 }
 
 
+// The position that an index means, counting from the end if it's negative.
+static int array_index(VM* vm, double key, int len) {
+    int idx = (int)key;
+    if (idx < 0) idx += len;
+    if (idx < 0 || idx >= len) RUNTIME_ERROR("Index OOB");
+    return idx;
+}
+
 static void exec_array_op(VM* vm, int op) {
     if (op == OP_ARR) {
         int count = vm->bytecode[vm->ip++];
@@ -1552,15 +1558,13 @@ static void exec_array_op(VM* vm, int op) {
             return;
         }
 
-        double* base = vm_resolve_ptr(vm, ptr);
+        double* base = pt == T_OBJ ? vm_resolve_ptr(vm, ptr) : NULL;
         int* types = vm_resolve_type(vm, ptr);
-        int type = (int)base[HEAP_OFFSET_TYPE];
+        int type = base ? (int)base[HEAP_OFFSET_TYPE] : 0;
+        if (!base || type >= 0) RUNTIME_ERROR("Can't get an item of this: it isn't an array, map or string");
 
         if (type <= TYPE_ARRAY && type != TYPE_MAP) {
-            int idx = (int)key;
-            int len = (int)base[HEAP_OFFSET_LEN];
-            if (idx < 0) idx += len;
-            if (idx < 0 || idx >= len) RUNTIME_ERROR("Index OOB");
+            int idx = array_index(vm, key, (int)base[HEAP_OFFSET_LEN]);
 
             if (type == TYPE_ARRAY) {
                 vm_push(vm, base[HEAP_HEADER_ARRAY+idx], types[HEAP_HEADER_ARRAY+idx]);
@@ -1611,8 +1615,10 @@ static void exec_array_op(VM* vm, int op) {
             const char* s = vm->string_pool[(int)ptr];
             vm_push(vm, (double)strlen(s), T_NUM);
         } else {
-            double* base = vm_resolve_ptr(vm, ptr);
-            int type = (int)base[HEAP_OFFSET_TYPE];
+            double* base = pt == T_OBJ ? vm_resolve_ptr(vm, ptr) : NULL;
+            int type = base ? (int)base[HEAP_OFFSET_TYPE] : 0;
+            // Types from 0 up are structs.
+            if (!base || type >= 0) RUNTIME_ERROR("Can't loop over this: it isn't an array, map or string");
             if (type == TYPE_MAP) vm_push(vm, base[HEAP_OFFSET_COUNT], T_NUM);
             else vm_push(vm, base[HEAP_OFFSET_LEN], T_NUM);
         }
@@ -1620,19 +1626,15 @@ static void exec_array_op(VM* vm, int op) {
         CHECK_STACK(3);
         double val = vm_pop(vm); int vt = vm->stack_types[vm->sp+1];
         double key = vm_pop(vm); int kt = vm->stack_types[vm->sp+1];
-        double ptr = vm->stack[vm->sp];
-        double* base = vm_resolve_ptr(vm, ptr);
+        double ptr = vm_pop(vm); int pt = vm->stack_types[vm->sp+1];
+        double* base = pt == T_OBJ ? vm_resolve_ptr(vm, ptr) : NULL;
         int* types = vm_resolve_type(vm, ptr);
-        int type = (int)base[0];
-
-        vm_pop(vm);
+        int type = base ? (int)base[0] : 0;
+        if (!base || type >= 0) RUNTIME_ERROR("Can't set an item of this: it isn't an array or map");
 
         if (type == TYPE_ARRAY) {
-            int idx = (int)key;
+            int idx = array_index(vm, key, (int)base[HEAP_OFFSET_LEN]);
             base[2+idx] = val; types[2+idx] = vt;
-        } else if (type == TYPE_BYTES) {
-            unsigned char* b = (unsigned char*)&base[HEAP_HEADER_ARRAY];
-            b[(int)key] = (unsigned char)val;
         } else if (type == TYPE_MAP) {
             int cap = (int)base[1];
             int count = (int)base[2];
@@ -1651,6 +1653,10 @@ static void exec_array_op(VM* vm, int op) {
                 if (count >= cap) {
                     int new_cap = cap * 2;
                     double new_data_ptr = heap_alloc(vm, new_cap*2);
+                    // The allocation can move the arena, so look these up after it.
+                    base = vm_resolve_ptr(vm, ptr);
+                    data = vm_resolve_ptr(vm, data_ptr);
+                    data_types = vm_resolve_type(vm, data_ptr);
                     double* new_data = vm_resolve_ptr(vm, new_data_ptr);
                     int* new_types = vm_resolve_type(vm, new_data_ptr);
                     for(int i=0; i<count*2; i++) {
@@ -1669,7 +1675,10 @@ static void exec_array_op(VM* vm, int op) {
             }
         }
         else {
-             int idx = (int)key;
+             int idx = array_index(vm, key, (int)base[HEAP_OFFSET_LEN]);
+             // The items are packed numbers, so nothing else can go in.
+             if (vt == T_ENUM) val = (double)((unsigned long long)val & 0xFFFF);
+             else if (vt != T_NUM) RUNTIME_ERROR("Type Mismatch: Expected Number");
              char* data = (char*)&base[HEAP_HEADER_ARRAY];
              switch(type) {
                 case TYPE_U8:
@@ -1689,7 +1698,7 @@ static void exec_array_op(VM* vm, int op) {
                 default:              ((double*)data)[idx] = (double)val; break;
              }
         }
-        vm_push(vm, val, vt);
+        vm_push(vm, val, vt); // Popped by the statement.
     } else if (op == OP_MAP) {
         int cap = MAP_INITIAL_CAP;
         double map = heap_alloc(vm, 4);
@@ -2013,20 +2022,24 @@ static void exec_cast_op(VM* vm, int target_type, bool is_check_only) {
         if (current_type != T_NUM) RUNTIME_ERROR("Type Mismatch: Expected Number");
 
         if (!is_check_only) {
+            // Going through 64 bits wraps the same way everywhere. C doesn't define a double
+            // that's too big for a smaller type, and ARM and x86 differ.
+            double rounded = floor(val);
+            long long whole = rounded >= -9223372036854775808.0 && rounded < 9223372036854775808.0 ? (long long)rounded : 0;
             if (target_type == TYPE_U8 || target_type == TYPE_BYTES) {
-                vm->stack[vm->sp] = (double)((unsigned char)floor(val));
+                vm->stack[vm->sp] = (double)((unsigned char)whole);
             } else if (target_type == TYPE_U16) {
-                vm->stack[vm->sp] = (double)((unsigned short)floor(val));
+                vm->stack[vm->sp] = (double)((unsigned short)whole);
             } else if (target_type == TYPE_U32) {
-                vm->stack[vm->sp] = (double)((unsigned int)floor(val));
+                vm->stack[vm->sp] = (double)((unsigned int)whole);
             } else if (target_type == TYPE_U64) {
                 vm->stack[vm->sp] = (double)((unsigned long long)floor(val));
             } else if (target_type == TYPE_I8) {
-                vm->stack[vm->sp] = (double)((signed char)floor(val));
+                vm->stack[vm->sp] = (double)((signed char)whole);
             } else if (target_type == TYPE_I16) {
-                vm->stack[vm->sp] = (double)((short)floor(val));
+                vm->stack[vm->sp] = (double)((short)whole);
             } else if (target_type == TYPE_I32) {
-                vm->stack[vm->sp] = (double)((int)floor(val));
+                vm->stack[vm->sp] = (double)((int)whole);
             } else if (target_type == TYPE_I64) {
                 vm->stack[vm->sp] = (double)((long long)floor(val));
             } else if (target_type == TYPE_BOOL || target_type == TYPE_BOOL_ARRAY) {
@@ -2076,7 +2089,7 @@ int vm_step(VM* vm, bool debug_trace) {
 
     if (debug_trace) {
         int op = vm->bytecode[vm->ip];
-        if (op >= 0 && op <= OP_DEBUGGER) {
+        if (op >= 0 && op <= OP_CAST_ARR) {
             printf("[TRACE] IP:%04d Line:%d SP:%2d OP:%s\n", vm->ip, vm->lines[vm->ip], vm->sp, OP_NAMES[op]);
         }
     }
@@ -2087,6 +2100,11 @@ int vm_step(VM* vm, bool debug_trace) {
         case OP_PSH_NUM: { int idx = vm->bytecode[vm->ip++]; vm_push(vm, vm->constants[idx], T_NUM); break; }
         case OP_PSH_STR: { int idx = vm->bytecode[vm->ip++]; vm_push(vm, (double)idx, T_STR); break; }
         case OP_DUP: CHECK_STACK(1); vm_push(vm, vm->stack[vm->sp], vm->stack_types[vm->sp]); break;
+        case OP_DUP2: // Copies the top two values, in order.
+            CHECK_STACK(2);
+            vm_push(vm, vm->stack[vm->sp - 1], vm->stack_types[vm->sp - 1]);
+            vm_push(vm, vm->stack[vm->sp - 1], vm->stack_types[vm->sp - 1]);
+            break;
         case OP_POP: vm_pop(vm); break;
 
         // Math & Logic
@@ -2194,6 +2212,16 @@ int vm_step(VM* vm, bool debug_trace) {
             double idx_val = vm_pop(vm);
             double obj_val = vm_pop(vm);
             int idx = (int)idx_val;
+
+            // A string gives its characters, one byte each, as indexing does.
+            if (vm->stack_types[vm->sp + 1] == T_STR) {
+                const char* s = vm_string(vm, (int)obj_val);
+                if (idx < 0 || idx >= (int)strlen(s)) RUNTIME_ERROR("Iterator OOB");
+                char ch[2] = { s[idx], '\0' };
+                if (op == OP_IT_KEY) vm_push(vm, (double)idx, T_NUM);
+                else vm_push(vm, (double)make_string(vm, ch), T_STR);
+                break;
+            }
 
             double* base = vm_resolve_ptr(vm, obj_val);
             int* types = vm_resolve_type(vm, obj_val);
@@ -2318,24 +2346,6 @@ int vm_step(VM* vm, bool debug_trace) {
         case OP_CHECK_TYPE: {
             int target = vm->bytecode[vm->ip++];
             exec_cast_op(vm, target, true);
-            break;
-        }
-        case OP_OR: {
-            CHECK_STACK(2);
-            double b = vm_pop(vm);
-            double a = vm->stack[vm->sp]; // Peek 'a' to overwrite it
-            // Logic: result is 1.0 if either a or b is non-zero, else 0.0
-            vm->stack[vm->sp] = (a != 0.0 || b != 0.0) ? 1.0 : 0.0;
-            vm->stack_types[vm->sp] = T_NUM;
-            break;
-        }
-        case OP_AND: {
-            CHECK_STACK(2);
-            double b = vm_pop(vm);
-            double a = vm->stack[vm->sp]; // Peek 'a' to overwrite it
-            // Logic: result is 1.0 if both a and b are non-zero, else 0.0
-            vm->stack[vm->sp] = (a != 0.0 && b != 0.0) ? 1.0 : 0.0;
-            vm->stack_types[vm->sp] = T_NUM;
             break;
         }
         case OP_RANGE: {

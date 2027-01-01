@@ -40,7 +40,9 @@ typedef enum {
     TK_MONITOR,
     TK_DEBUGGER,
     TK_OR,
-    TK_AND
+    TK_AND,
+    TK_ADD_ASSIGN, TK_SUB_ASSIGN, TK_MUL_ASSIGN, TK_DIV_ASSIGN, TK_MOD_ASSIGN,
+    TK_INC, TK_DEC
 } MyloTokenType;
 
 // Token Names for pretty printing
@@ -57,6 +59,7 @@ const char *TOKEN_NAMES[] = {
     "true", "false", "*", "/", "%",
     "embed", "Type Definition", "region", "clear", "monitor",
     "debugger","||","&&",
+    "+=", "-=", "*=", "/=", "%=", "++", "--",
 };
 
 // Mylo Exit Function
@@ -65,7 +68,7 @@ extern void mylo_exit(int code);
 void match(MyloTokenType t);
 
 const char *get_token_name(MyloTokenType t) {
-    if (t < 0 || t > TK_AND) return "Unknown";
+    if (t < 0 || t > TK_DEC) return "Unknown";
     return TOKEN_NAMES[t];
 }
 
@@ -360,8 +363,9 @@ int find_global(char *name) {
     return -1;
 }
 
+// An index into funcs, or -1.
 int find_func(char *name) {
-    for (int i = 0; i < func_count; i++) if (strcmp(funcs[i].name, name) == 0) return funcs[i].addr;
+    for (int i = 0; i < func_count; i++) if (strcmp(funcs[i].name, name) == 0) return i;
     return -1;
 }
 
@@ -429,6 +433,18 @@ static int next_ffi_index() {
     while (std_library[std_count].name != NULL) std_count++;
     if (std_count + ffi_count >= MAX_NATIVES) error("Too many C functions (the limit is %d)", MAX_NATIVES - std_count);
     return ffi_count++;
+}
+
+// C only sets as much of the register as the return type needs, so the rest has to be dropped.
+static double cfn_integer_result(const char* type, intptr_t raw) {
+    if (strcmp(type, "bool") == 0) return (unsigned char)raw != 0;
+    if (strcmp(type, "u8") == 0 || strcmp(type, "byte") == 0) return (uint8_t)raw;
+    if (strcmp(type, "i8") == 0) return (int8_t)raw;
+    if (strcmp(type, "u16") == 0) return (uint16_t)raw;
+    if (strcmp(type, "i16") == 0) return (int16_t)raw;
+    if (strcmp(type, "u32") == 0) return (uint32_t)raw;
+    if (strcmp(type, "i32") == 0) return (int32_t)raw;
+    return (double)raw;
 }
 
 void dynamic_cfn_invoker(VM* vm) {
@@ -583,7 +599,7 @@ void dynamic_cfn_invoker(VM* vm) {
         case 16: ret_i = ((intptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))fn)(a_int[0], a_int[1], a_int[2], a_int[3], a_int[4], a_int[5], a_int[6], a_int[7], a_int[8], a_int[9], a_int[10], a_int[11], a_int[12], a_int[13], a_int[14], a_int[15]); break;
         default: printf("Dynamic CFN supports up to 16 arguments\n"); mylo_exit(1);
     }
-    vm_push(vm, (double)ret_i, T_NUM);
+    vm_push(vm, cfn_integer_result(block->return_type, ret_i), T_NUM);
 }
 
 static void parse_cfn_decl() {
@@ -762,6 +778,17 @@ void next_token() {
         }
         if (*src == '/' && *(src + 1) == '/') {
             while (*src != '\n' && *src != '\0') src++;
+            continue;
+        }
+        if (*src == '/' && *(src + 1) == '*') {
+            curr.line = line;
+            curr.start = src;
+            curr.length = 2;
+            for (src += 2; !(*src == '*' && *(src + 1) == '/'); src++) {
+                if (*src == '\0') error("This comment has no closing */");
+                if (*src == '\n') line++;
+            }
+            src += 2;
             continue;
         }
         break;
@@ -952,11 +979,11 @@ void next_token() {
         case '}': curr.type = TK_RBRACE; break;
         case '[': curr.type = TK_LBRACKET; break;
         case ']': curr.type = TK_RBRACKET; break;
-        case '+': curr.type = TK_PLUS; break;
-        case '-': curr.type = TK_MINUS; break;
-        case '*': curr.type = TK_MUL; break;
-        case '/': curr.type = TK_DIV; break;
-        case '%': curr.type = TK_MOD_OP; break;
+        case '+': if (*src == '=') { src++; curr.type = TK_ADD_ASSIGN; } else if (*src == '+') { src++; curr.type = TK_INC; } else curr.type = TK_PLUS; break;
+        case '-': if (*src == '=') { src++; curr.type = TK_SUB_ASSIGN; } else if (*src == '-') { src++; curr.type = TK_DEC; } else curr.type = TK_MINUS; break;
+        case '*': if (*src == '=') { src++; curr.type = TK_MUL_ASSIGN; } else curr.type = TK_MUL; break;
+        case '/': if (*src == '=') { src++; curr.type = TK_DIV_ASSIGN; } else curr.type = TK_DIV; break;
+        case '%': if (*src == '=') { src++; curr.type = TK_MOD_ASSIGN; } else curr.type = TK_MOD_OP; break;
         case ':': curr.type = TK_COLON; break;
         case ',': curr.type = TK_COMMA; break;
         case '.': curr.type = TK_DOT; break;
@@ -1003,6 +1030,52 @@ int get_type_id_from_token(const char *txt) {
 void match(MyloTokenType t) {
     if (curr.type == t) next_token();
     else error("Expected '%s', got '%s'", get_token_name(t), get_token_name(curr.type));
+}
+
+// --- Compound assignment: +=, -=, *=, /=, %=, ++ and -- ---
+
+// The maths a compound assignment does, or -1 if this token isn't one.
+static int compound_op(MyloTokenType t) {
+    switch (t) {
+        case TK_ADD_ASSIGN: case TK_INC: return OP_ADD;
+        case TK_SUB_ASSIGN: case TK_DEC: return OP_SUB;
+        case TK_MUL_ASSIGN: return OP_MUL;
+        case TK_DIV_ASSIGN: return OP_DIV;
+        case TK_MOD_ASSIGN: return OP_MOD;
+        default: return -1;
+    }
+}
+
+// Stops if a compound assignment is somewhere it can't work. Call it where a statement or an
+// expression has ended, or hasn't started: otherwise the token would be skipped without a word.
+static void reject_compound_op() {
+    if (compound_op(curr.type) == -1) return;
+    error("'%s' goes after a variable, item or field, in a statement of its own", get_token_name(curr.type));
+}
+
+// Parses the rest of a compound assignment. The old value is on the stack, and the new one replaces it.
+static void compound_value() {
+    MyloTokenType t = curr.type;
+    next_token();
+    if (t == TK_INC || t == TK_DEC) {
+        emit(OP_PSH_NUM); emit(make_const(compiling_vm, 1.0));
+    } else {
+        expression();
+        last_expr_was_range = false;
+    }
+    emit(compound_op(t));
+}
+
+// In an expression, the -- of 5--1 is two minus signs, so this puts the second one back.
+// One with no value after it, or that starts a line, was meant to take away 1, and is left alone.
+static void split_decrement() {
+    if (curr.type != TK_DEC || prev_token.line != curr.line) return;
+    char *next = src;
+    while (*next == ' ' || *next == '\t') next++;
+    if (*next == '\0' || !(isalnum((unsigned char)*next) || strchr("\"([{.-", *next))) return;
+    src = curr.start + 1;
+    curr.type = TK_MINUS;
+    curr.length = 1;
 }
 
 bool parse_namespaced_id(char *out_name) {
@@ -1275,7 +1348,71 @@ static void c_gen_ffi_wrappers(FILE *fp) {
     }
 }
 
+// --- Calls ---
+
+// Parses the ( ) of a call, leaving each argument on the stack, and returns how many there were.
+static int parse_arguments() {
+    int count = 0;
+    match(TK_LPAREN);
+    if (curr.type != TK_RPAREN) {
+        expression(); count++;
+        while (curr.type == TK_COMMA) { match(TK_COMMA); expression(); count++; }
+    }
+    match(TK_RPAREN);
+    return count;
+}
+
+static void check_argument_count(const Token *name_token, const char *name, int expected, int got) {
+    if (expected == got) return;
+    curr = *name_token; // Point at the call, not at what follows it.
+    error("'%s' takes %d argument%s, not %d", name, expected, expected == 1 ? "" : "s", got);
+}
+
+// Parses a call to name, from its (, and emits it. The result is left on the stack.
+static void parse_call(const Token *name_token, char *name) {
+    int arg_count = parse_arguments();
+    int func = find_func(name);
+    int std_idx = func == -1 ? find_stdlib_func(name) : -1;
+    int cfn_idx = func == -1 && std_idx == -1 ? find_cfn(name) : -1;
+    if (std_idx != -1) {
+        check_argument_count(name_token, name, std_library[std_idx].arg_count, arg_count);
+        emit(OP_NATIVE); emit(std_idx);
+        return;
+    }
+    if (cfn_idx != -1) {
+        check_argument_count(name_token, name, ffi_blocks[cfn_idx].arg_count, arg_count);
+        int std_count = 0;
+        while (std_library[std_count].name != NULL) std_count++;
+        emit(OP_NATIVE); emit(std_count + cfn_idx);
+        return;
+    }
+    if (func == -1) {
+        char m[MAX_IDENTIFIER * 2];
+        get_mangled_name(m, name);
+        func = find_func(m);
+    }
+    if (func == -1) { curr = *name_token; error("Undefined function '%s'", name); }
+    check_argument_count(name_token, name, funcs[func].param_count, arg_count);
+    emit(OP_CALL); emit(funcs[func].addr); emit(arg_count);
+}
+
+// The same for a method. The struct it's called on is already on the stack, and becomes self.
+static void parse_method_call(int struct_idx, const Token *name_token) {
+    int arg_count = parse_arguments();
+    char full_name[MAX_IDENTIFIER * 2];
+    sprintf(full_name, "%s_%s", struct_defs[struct_idx].name, name_token->text);
+    int func = find_func(full_name);
+    if (func == -1) error("Undefined method '%s'", full_name);
+    if (funcs[func].param_count == 0) {
+        curr = *name_token;
+        error("Method '%s' needs 'self' as its first parameter", name_token->text);
+    }
+    check_argument_count(name_token, name_token->text, funcs[func].param_count - 1, arg_count);
+    emit(OP_CALL); emit(funcs[func].addr); emit(arg_count + 1);
+}
+
 void factor() {
+    split_decrement();
     if (curr.type == TK_NUM) {
         int idx = make_const(compiling_vm, curr.val_float);
         emit(OP_PSH_NUM); emit(idx);
@@ -1442,9 +1579,14 @@ void factor() {
                     if (len >= 256) len = 255;
                     strncpy(expr_code, expr_start, len); expr_code[len] = '\0';
                     char *old_src = src; Token old_token = curr; int old_line = line;
-                    
+                    // An error shows the code around it, which is now this copy.
+                    char *old_start = current_file_start;
+                    current_file_start = expr_code;
+
                     src = expr_code; next_token(); expression();
-                    
+                    reject_compound_op();
+
+                    current_file_start = old_start;
                     src = old_src; curr = old_token; line = old_line;
                     emit(OP_CAT);
                     ptr++; start = ptr;
@@ -1503,33 +1645,7 @@ void factor() {
             return;
         }
         if (curr.type == TK_LPAREN) {
-            match(TK_LPAREN);
-            int arg_count = 0;
-            if (curr.type != TK_RPAREN) {
-                expression(); arg_count++;
-                while (curr.type == TK_COMMA) { match(TK_COMMA); expression(); arg_count++; }
-            }
-            match(TK_RPAREN);
-            int faddr = find_func(name);
-            if (faddr != -1) { emit(OP_CALL); emit(faddr); emit(arg_count); return; }
-            int std_idx = find_stdlib_func(name);
-            if (std_idx != -1) {
-                if (std_library[std_idx].arg_count != arg_count) error("StdLib function '%s' expects %d args", name, std_library[std_idx].arg_count);
-                emit(OP_NATIVE); emit(std_idx); return;
-            }
-
-            int cfn_idx = find_cfn(name);
-            if (cfn_idx != -1) {
-                if (ffi_blocks[cfn_idx].arg_count != arg_count) error("CFN function '%s' expects %d args", name, ffi_blocks[cfn_idx].arg_count);
-                int std_count = 0;
-                while (std_library[std_count].name != NULL) std_count++;
-                emit(OP_NATIVE); emit(std_count + cfn_idx); return;
-            }
-
-            char m[MAX_IDENTIFIER * 2]; get_mangled_name(m, name);
-            faddr = find_func(m);
-            if (faddr != -1) { emit(OP_CALL); emit(faddr); emit(arg_count); return; }
-            curr = start_token; error("Undefined function '%s'", name);
+            parse_call(&start_token, name);
         } else {
             int loc = find_local(name); int type_id = -1; bool is_array = false;
             if (loc != -1) {
@@ -1542,7 +1658,7 @@ void factor() {
             }
             while (curr.type == TK_DOT || curr.type == TK_LBRACKET) {
                 if (curr.type == TK_DOT) {
-                    match(TK_DOT); char f[MAX_IDENTIFIER]; strcpy(f, curr.text); match(TK_ID);
+                    match(TK_DOT); Token method_token = curr; char f[MAX_IDENTIFIER]; strcpy(f, curr.text); match(TK_ID);
 
                     if (type_id < 0) error("Accessing member '%s' of untyped/primitive var.", f);
 
@@ -1551,18 +1667,7 @@ void factor() {
                         int method_idx = find_method(type_id, f);
                         if (method_idx != -1) {
                             if (curr.type != TK_LPAREN) error("Method '%s' must be called", f);
-                            match(TK_LPAREN);
-                            int arg_count = 1; // 'self' is implicitly pushed by the previous emit(OP_LVAR) or emit(OP_GET)
-                            if (curr.type != TK_RPAREN) {
-                                expression(); arg_count++;
-                                while (curr.type == TK_COMMA) { match(TK_COMMA); expression(); arg_count++; }
-                            }
-                            match(TK_RPAREN);
-                            char full_name[MAX_IDENTIFIER * 2];
-                            sprintf(full_name, "%s_%s", struct_defs[type_id].name, f);
-                            int faddr = find_func(full_name);
-                            if (faddr == -1) error("Undefined method '%s'", full_name);
-                            emit(OP_CALL); emit(faddr); emit(arg_count);
+                            parse_method_call(type_id, &method_token);
                             type_id = -1; // Methods don't have statically typed return values right now
                             continue;
                         }
@@ -1580,7 +1685,10 @@ void factor() {
         }
     } else if (curr.type == TK_LPAREN) {
         match(TK_LPAREN); expression(); match(TK_RPAREN);
-    } else error("Unexpected token '%s' in expression", curr.text);
+    } else {
+        reject_compound_op();
+        error("Unexpected token '%s' in expression", curr.text);
+    }
 }
 
 
@@ -1604,7 +1712,7 @@ void term() {
 
 void additive_expr() {
     term(); // Parses multiplication/division first
-    while (curr.type == TK_PLUS || curr.type == TK_MINUS) {
+    while (split_decrement(), curr.type == TK_PLUS || curr.type == TK_MINUS) {
         MyloTokenType op = curr.type;
         next_token();
         term();
@@ -1658,26 +1766,54 @@ void range_expr() {
         last_expr_was_range = false;
     }
 }
-// 1. Create the AND expression parser
-void logic_and_expr() {
-    relation_expr();
-    while (curr.type == TK_AND) {
-        last_expr_was_range = false;
-        match(TK_AND);
-        relation_expr();
-        emit(OP_AND);
+// && and || skip the right side when the left one settles it, and always give 1 or 0.
+// Every side jumps to the same place when it settles the answer. Until that address is known,
+// each jump holds the position of the one before it, starting from -1.
+static void finish_logic_chain(int chain, double settled) {
+    if (chain == -1) return; // There was no operator.
+    emit(OP_PSH_NUM); emit(make_const(compiling_vm, 1.0 - settled));
+    emit(OP_JMP);
+    int end = compiling_vm->code_size;
+    emit(0);
+    while (chain != -1) {
+        int previous = compiling_vm->bytecode[chain];
+        compiling_vm->bytecode[chain] = compiling_vm->code_size;
+        chain = previous;
     }
+    emit(OP_PSH_NUM); emit(make_const(compiling_vm, settled));
+    compiling_vm->bytecode[end] = compiling_vm->code_size;
 }
 
-// 2. Update logic_or_expr to point to logic_and_expr instead of relation_expr
-void logic_or_expr() {
-    logic_and_expr(); //
-    while (curr.type == TK_OR) {
+static int add_to_logic_chain(int chain, int jump_op) {
+    emit(jump_op);
+    emit(chain);
+    return compiling_vm->code_size - 1;
+}
+
+void logic_and_expr() {
+    relation_expr();
+    int chain = -1;
+    while (curr.type == TK_AND) {
+        if (chain == -1) chain = add_to_logic_chain(chain, OP_JZ);
+        match(TK_AND);
+        relation_expr();
         last_expr_was_range = false;
+        chain = add_to_logic_chain(chain, OP_JZ);
+    }
+    finish_logic_chain(chain, 0.0);
+}
+
+void logic_or_expr() {
+    logic_and_expr();
+    int chain = -1;
+    while (curr.type == TK_OR) {
+        if (chain == -1) chain = add_to_logic_chain(chain, OP_JNZ);
         match(TK_OR);
         logic_and_expr();
-        emit(OP_OR);
+        last_expr_was_range = false;
+        chain = add_to_logic_chain(chain, OP_JNZ);
     }
+    finish_logic_chain(chain, 1.0);
 }
 
 void expression() {
@@ -2359,8 +2495,9 @@ static void parse_var_decl(char *name) {
 }
 
 static void parse_id_statement(Token start_token, char *name) {
-    if (curr.type == TK_EQ_ASSIGN) {
-        match(TK_EQ_ASSIGN);
+    bool compound = compound_op(curr.type) != -1;
+    if (curr.type == TK_EQ_ASSIGN || compound) {
+        if (!compound) match(TK_EQ_ASSIGN);
         int loc = find_local(name);
         int glob = -1;
         if (loc == -1) {
@@ -2383,6 +2520,9 @@ static void parse_id_statement(Token start_token, char *name) {
         if (var_type != TYPE_STR && var_type != TYPE_ANY && curr.type == TK_STR) {
             error("Type mismatch: cannot assign string to non-string '%s'", name);
         }
+        if (var_type == TYPE_STR && !is_array && (curr.type == TK_INC || curr.type == TK_DEC)) {
+            error("Type mismatch: '%s' needs a number, and '%s' is a string", get_token_name(curr.type), name);
+        }
 
         CompilerRegion* reg = get_region_for_namespaced_name(name);
         if (reg) {
@@ -2392,7 +2532,10 @@ static void parse_id_statement(Token start_token, char *name) {
             emit(OP_SET_CTX);
         }
 
-        expression();
+        if (compound) {
+            EMIT_GET(loc != -1, loc != -1 ? locals[loc].offset : globals[glob].addr);
+            compound_value();
+        } else expression();
 
         if (reg) {
             emit(OP_POP_CTX);
@@ -2420,56 +2563,8 @@ static void parse_id_statement(Token start_token, char *name) {
             emit(globals[glob].addr);
         }
     } else if (curr.type == TK_LPAREN) {
-        match(TK_LPAREN);
-        int arg_count = 0;
-        if (curr.type != TK_RPAREN) {
-            expression();
-            arg_count++;
-            while (curr.type == TK_COMMA) {
-                match(TK_COMMA);
-                expression();
-                arg_count++;
-            }
-        }
-        match(TK_RPAREN);
-        int faddr = find_func(name);
-        if (faddr != -1) {
-            emit(OP_CALL);
-            emit(faddr);
-            emit(arg_count);
-            emit(OP_POP);
-            return;
-        }
-        int std_idx = find_stdlib_func(name);
-        if (std_idx != -1) {
-            if (std_library[std_idx].arg_count != arg_count) error("StdLib function '%s' expects %d args", name,
-                                                                   std_library[std_idx].arg_count);
-            emit(OP_NATIVE);
-            emit(std_idx);
-            emit(OP_POP);
-            return;
-        }
-
-        int cfn_idx = find_cfn(name);
-        if (cfn_idx != -1) {
-            if (ffi_blocks[cfn_idx].arg_count != arg_count) error("CFN function '%s' expects %d args", name, ffi_blocks[cfn_idx].arg_count);
-            int std_count = 0; 
-            while (std_library[std_count].name != NULL) std_count++;
-            emit(OP_NATIVE); emit(std_count + cfn_idx); emit(OP_POP); return;
-        }
-
-        char m[MAX_IDENTIFIER * 2];
-        get_mangled_name(m, name);
-        faddr = find_func(m);
-        if (faddr != -1) {
-            emit(OP_CALL);
-            emit(faddr);
-            emit(arg_count);
-            emit(OP_POP);
-            return;
-        }
-        curr = start_token;
-        error("Undefined function '%s'", name);
+        parse_call(&start_token, name);
+        emit(OP_POP);
     } else if (curr.type == TK_DOT || curr.type == TK_LBRACKET) {
         int loc = find_local(name);
         int type_id = -1;
@@ -2495,6 +2590,7 @@ static void parse_id_statement(Token start_token, char *name) {
         while (curr.type == TK_DOT || curr.type == TK_LBRACKET) {
             if (curr.type == TK_DOT) {
                 match(TK_DOT);
+                Token method_token = curr;
                 char f[MAX_IDENTIFIER];
                 strcpy(f, curr.text);
                 match(TK_ID);
@@ -2506,20 +2602,7 @@ static void parse_id_statement(Token start_token, char *name) {
                     int method_idx = find_method(type_id, f);
                     if (method_idx != -1) {
                         if (curr.type != TK_LPAREN) error("Method '%s' must be called", f);
-                        match(TK_LPAREN);
-                        int arg_count = 1; // 'self' is implicitly pushed
-                        if (curr.type != TK_RPAREN) {
-                            expression(); arg_count++;
-                            while (curr.type == TK_COMMA) { match(TK_COMMA); expression(); arg_count++; }
-                        }
-                        match(TK_RPAREN);
-                        char full_name[MAX_IDENTIFIER * 2];
-                        sprintf(full_name, "%s_%s", struct_defs[type_id].name, f);
-                        int faddr = find_func(full_name);
-                        if (faddr == -1) error("Undefined method '%s'", full_name);
-                        emit(OP_CALL);
-                        emit(faddr);
-                        emit(arg_count);
+                        parse_method_call(type_id, &method_token);
                         emit(OP_POP);
                         break;
                     }
@@ -2527,9 +2610,19 @@ static void parse_id_statement(Token start_token, char *name) {
                 }
 
                 int field_type = struct_defs[type_id].field_types[offset];
-                if (curr.type == TK_EQ_ASSIGN) {
-                    match(TK_EQ_ASSIGN);
-                    expression();
+                bool compound = compound_op(curr.type) != -1;
+                if (curr.type == TK_EQ_ASSIGN || compound) {
+                    if (compound) {
+                        // The struct stays on the stack for OP_HSET, so it's only looked up once.
+                        emit(OP_DUP);
+                        emit(OP_HGET);
+                        emit(offset);
+                        emit(type_id);
+                        compound_value();
+                    } else {
+                        match(TK_EQ_ASSIGN);
+                        expression();
+                    }
 
                     // Strong Typing: If the leaf field has a specific type, cast the expression result
                     if (field_type != TYPE_ANY && !struct_defs[type_id].field_is_array[offset]) {
@@ -2565,9 +2658,17 @@ static void parse_id_statement(Token start_token, char *name) {
                     emit(OP_SLICE);
                 } else {
                     match(TK_RBRACKET);
-                    if (curr.type == TK_EQ_ASSIGN) {
-                        match(TK_EQ_ASSIGN);
-                        expression();
+                    bool compound = compound_op(curr.type) != -1;
+                    if (curr.type == TK_EQ_ASSIGN || compound) {
+                        if (compound) {
+                            // The array and index stay on the stack for OP_ASET, so they only run once.
+                            emit(OP_DUP2);
+                            emit(OP_AGET);
+                            compound_value();
+                        } else {
+                            match(TK_EQ_ASSIGN);
+                            expression();
+                        }
                         emit(OP_ASET);
                         emit(OP_POP);
                         break;
@@ -2901,6 +3002,7 @@ void struct_decl() {
     int idx = struct_count++;
     strcpy(struct_defs[idx].name, m);
     struct_defs[idx].field_count = 0;
+    struct_defs[idx].method_count = 0; // From an earlier compile, in an editor.
     while (curr.type == TK_ID || curr.type == TK_FN) {
         if (curr.type == TK_ID) {
             if (struct_defs[idx].field_count >= MAX_FIELDS) error("Struct '%s' has too many fields (the limit is %d)", m, MAX_FIELDS);
@@ -3297,7 +3399,10 @@ void statement() {
             emit(make_const(compiling_vm, 0.0));
         } else expression();
         emit(OP_RET);
-    } else if (curr.type != TK_EOF) next_token();
+    } else {
+        reject_compound_op();
+        if (curr.type != TK_EOF) next_token();
+    }
 }
 
 void parse_function_body(char* registered_name, char* mangled_name, int implicit_self_type) {
@@ -3309,7 +3414,9 @@ void parse_function_body(char* registered_name, char* mangled_name, int implicit
     compiling_vm->lines[p - 1] = 0;
     compiling_vm->lines[p] = 0;
     strcpy(funcs[func_count].name, mangled_name);
-    funcs[func_count++].addr = compiling_vm->code_size;
+    funcs[func_count].addr = compiling_vm->code_size;
+    funcs[func_count].param_count = 0;
+    int func_idx = func_count++;
     vm_register_function(compiling_vm, registered_name, compiling_vm->code_size);
 
     int start_debug_idx = debug_symbol_count;
@@ -3334,6 +3441,7 @@ void parse_function_body(char* registered_name, char* mangled_name, int implicit
             ti.id = implicit_self_type;
         }
         int loc = alloc_var(true, arg_name, ti.id, ti.is_array);
+        funcs[func_idx].param_count++; // Before the body, which may call this function.
 
         if (ti.id != TYPE_ANY && typed_arg_count < MAX_FFI_ARGS) {
             typed_args[typed_arg_count].offset = locals[loc].offset;
@@ -3636,8 +3744,8 @@ void compile_to_c_source(VM* vm, const char *output_filename) {
     fprintf(fp, "            }\n");
     fprintf(fp, "        }\n");
     fprintf(fp, "    }\n\n");
-    // Instantiate VM on stack or heap
-    fprintf(fp, "    VM vm;\n");
+    // Static, so it starts as zeros: vm_init() takes anything else for a VM to reuse.
+    fprintf(fp, "    static VM vm;\n");
     fprintf(fp, "    vm_init(&vm);\n\n");
 
     fprintf(fp, "    // Load Embedded Code\n");
@@ -3689,11 +3797,7 @@ void compile_to_c_source(VM* vm, const char *output_filename) {
     setTerminalColor(MyloFgYellow, MyloBgColorDefault);
     printf("    + ");
     setTerminalColor(MyloFgDefault, MyloBgColorDefault);
-    printf("The Mylo VM implementation code (vm.c and vm.h), located in 'mylo-lang/src'\n");
-    setTerminalColor(MyloFgYellow, MyloBgColorDefault);
-    printf("    + ");
-    setTerminalColor(MyloFgDefault, MyloBgColorDefault);
-    printf("The Mylo Standard Library (mylolib.c and mylolib.h), located in 'mylo-lang/src'\n");
+    printf("The Mylo source code, in 'mylo-lang/src'. Run the command from 'mylo-lang'\n");
     setTerminalColor(MyloFgYellow, MyloBgColorDefault);
     printf("    + ");
     setTerminalColor(MyloFgDefault, MyloBgColorDefault);
@@ -3709,7 +3813,7 @@ void compile_to_c_source(VM* vm, const char *output_filename) {
     setTerminalColor(MyloFgYellow, MyloBgColorDefault);
     printf("  Example Command:\n\n");
     setTerminalColor(MyloFgWhite, MyloBgColorDefault);
-    printf("     cc %s src/vm.c src/mylolib.c -Isrc/ -o mylo_executable -lm\n\n", output_filename);
+    printf("     cc %s " MYLO_BUILD_SOURCES " -Isrc -o mylo_executable -lm\n\n", output_filename);
     setTerminalColor(MyloFgDefault, MyloBgColorDefault);
 }
 
@@ -3723,6 +3827,7 @@ void compile_repl(VM* vm, char *source, int *out_start_ip) {
     *out_start_ip = vm->code_size;
 
     if (curr.type == TK_EOF) return;
+    reject_compound_op();
 
     if (curr.type == TK_FN) function();
     else if (curr.type == TK_STRUCT) struct_decl();
@@ -3748,6 +3853,7 @@ void compile_repl(VM* vm, char *source, int *out_start_ip) {
     } else {
         expression();
     }
+    reject_compound_op();
     emit(OP_HLT);
 
     if (vm->global_symbols) free(vm->global_symbols);

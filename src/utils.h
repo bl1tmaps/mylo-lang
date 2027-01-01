@@ -47,6 +47,8 @@ void fresetTerminal(FILE* f);
 
 // --- Path and Module Utilities ---
 void get_executable_dir(char* out_path, int size, const char* argv0);
+// The running program's own file. argv[0] can be just "mylo" when it's found through PATH.
+void get_executable_path(char* out_path, int size, const char* argv0);
 char* find_file_recursive(const char* base_path, const char* target_file);
 
 #endif

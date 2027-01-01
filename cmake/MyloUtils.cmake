@@ -12,6 +12,9 @@ set(MYLO_VM_SOURCES
         "${MYLO_HOME}/src/vm.c"
         "${MYLO_HOME}/src/utils.c"
         "${MYLO_HOME}/src/mylolib.c"
+        "${MYLO_HOME}/src/compiler.c"
+        "${MYLO_HOME}/src/debug_adapter.c"
+        "${MYLO_HOME}/src/vm_options.c"
 )
 
 # --- FUNCTION: Create a Native Binding (.so/.dll) ---

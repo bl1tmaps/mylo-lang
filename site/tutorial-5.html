@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>5. Call C - Mylo</title>
+<meta name="description" content="Call C functions from Mylo, write C inside a script, and build a native program.">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<div class="site">
+<div class="to-menu"><a href="index.html"><img src="img/mylo.svg" alt="Mylo" width="713" height="263"></a> <a href="#menu">Menu</a></div>
+<nav id="menu">
+    <a href="index.html"><img src="img/mylo.svg" alt="Mylo" width="713" height="263"></a>
+    <p>Start</p>
+    <ul>
+        <li><a href="download.html">Download</a></li>
+        <li><a href="tutorial-1.html">1. First steps</a></li>
+        <li><a href="tutorial-2.html">2. Count words</a></li>
+        <li><a href="tutorial-3.html">3. Make Pong</a></li>
+        <li><a href="tutorial-4.html">4. Plot data</a></li>
+        <li><a href="tutorial-5.html">5. Call C</a></li>
+    </ul>
+    <p>Reference</p>
+    <ul>
+        <li><a href="language.html">Language</a></li>
+        <li><a href="stdlib.html">Standard library</a></li>
+        <li><a href="c.html">Using C</a></li>
+        <li><a href="tools.html">Tools</a></li>
+    </ul>
+    <p>Modules</p>
+    <ul>
+        <li><a href="modules.html">Overview</a></li>
+        <li><a href="pixel-window.html">PixelWindow</a></li>
+        <li><a href="plot.html">Plotting</a></li>
+        <li><a href="raylib.html">raylib</a></li>
+        <li><a href="gtk.html">GTK</a></li>
+    </ul>
+    <p>More</p>
+    <ul>
+        <li><a href="examples.html">Examples</a></li>
+        <li><a href="https://github.com/bl1tmaps/mylo-lang">GitHub</a></li>
+    </ul>
+</nav>
+<main id="main">
+<h1>Call C</h1>
+<p class="lead">Call a C function, write your own inside a script, and build a native program.</p>
+<h2 id="call"><a href="#call">Call a function that's already there</a></h2>
+<p>Describe the C function with <code>cfn</code>, then call it. Nothing needs compiling.</p>
+<pre class="mylo" data-name="upper.mylo"><code>cfn toupper(c: i32) -&gt; i32
+
+fn shout(text: string) -&gt; string {
+    out: string = ""
+    for (letter in split(text, "")) {
+        out = out + chr(toupper(ord(letter)))
+    }
+    ret out
+}
+
+print(shout("woof"))</code></pre>
+<pre class="out"><code>WOOF</code></pre>
+<p>This works for anything in the C standard library. Get the types right, because Mylo can't check them.</p>
+<h2 id="inline"><a href="#inline">Write C in a script</a></h2>
+<p>A <code>C</code> block is a C function written where you need it. Name what goes in, and say what comes out.</p>
+<pre class="mylo" data-name="primes.mylo" data-run="build"><code>fn count_primes(limit: i32) -&gt; i32 {
+    found: i32 = C(n: i32 = limit) -&gt; i32 {
+        int count = 0;
+        for (int i = 2; i &lt;= n; i++) {
+            int prime = 1;
+            for (int d = 2; d * d &lt;= i; d++) {
+                if (i % d == 0) { prime = 0; break; }
+            }
+            count += prime;
+        }
+        return count;
+    }
+    ret found
+}</code></pre>
+<p>C has to be compiled, so there are two ways to use this. Both need a C compiler and <a href="download.html#source">Mylo's source</a>. Run the commands from the source folder.</p>
+<h2 id="module"><a href="#module">Make a module</a></h2>
+<p><code>--bind</code> turns the script into C, and your compiler turns that into a library. Give the library the script's name.</p>
+<pre class="sh" data-test><code>mylo --bind primes.mylo
+cc -shared -fPIC primes.mylo_bind.c -Isrc -o primes.so</code></pre>
+<p>Now any script can import it:</p>
+<pre class="mylo" data-name="use_primes.mylo" data-run="build"><code>import native "primes.mylo"
+print(count_primes(100000))</code></pre>
+<pre class="sh" data-test><code>mylo use_primes.mylo</code></pre>
+<pre class="out"><code>9592</code></pre>
+<p>On Windows, build <code>primes.dll</code> instead.</p>
+<h2 id="program"><a href="#program">Build a program</a></h2>
+<p><code>--build</code> writes your whole script to <code>out.c</code>. Compile it with the VM, and you get a program that runs without <code>mylo</code>.</p>
+<pre class="mylo" data-name="app.mylo" data-run="build"><code>root: f64 = C(n: f64 = 2) -&gt; f64 {
+    return sqrt(n);
+}
+print(root)</code></pre>
+<pre class="sh" data-test><code>mylo --build app.mylo
+cc out.c src/vm.c src/mylolib.c src/utils.c src/debug_adapter.c \
+    src/compiler.c src/vm_options.c -Isrc -lm -o app</code></pre>
+<pre class="sh" data-test><code>./app</code></pre>
+<pre class="out"><code>1.41421</code></pre>
+<p>If your script has no C blocks, <a href="tools.html#bundle"><code>--bundle</code></a> does the same without a compiler.</p>
+<p>Passing structs, arrays and handles is covered in <a href="c.html">Using C</a>.</p>
+<footer>
+<div class="dog" role="img" aria-label="A very long sausage dog"><i></i><i></i><i></i></div>
+<p>Mylo is <a href="https://github.com/bl1tmaps/mylo-lang/blob/main/LICENSE.txt">MIT licensed</a>. Something wrong? <a href="https://github.com/bl1tmaps/mylo-lang/issues">Open an issue</a>.</p>
+</footer>
+</main>
+</div>
+</body>
+</html>

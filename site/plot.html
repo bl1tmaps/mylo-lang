@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plotting - Mylo</title>
+<meta name="description" content="Draw 2D and 3D plots, images and volumes from Mylo, with automatic axis steps.">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<div class="site">
+<div class="to-menu"><a href="index.html"><img src="img/mylo.svg" alt="Mylo" width="713" height="263"></a> <a href="#menu">Menu</a></div>
+<nav id="menu">
+    <a href="index.html"><img src="img/mylo.svg" alt="Mylo" width="713" height="263"></a>
+    <p>Start</p>
+    <ul>
+        <li><a href="download.html">Download</a></li>
+        <li><a href="tutorial-1.html">1. First steps</a></li>
+        <li><a href="tutorial-2.html">2. Count words</a></li>
+        <li><a href="tutorial-3.html">3. Make Pong</a></li>
+        <li><a href="tutorial-4.html">4. Plot data</a></li>
+        <li><a href="tutorial-5.html">5. Call C</a></li>
+    </ul>
+    <p>Reference</p>
+    <ul>
+        <li><a href="language.html">Language</a></li>
+        <li><a href="stdlib.html">Standard library</a></li>
+        <li><a href="c.html">Using C</a></li>
+        <li><a href="tools.html">Tools</a></li>
+    </ul>
+    <p>Modules</p>
+    <ul>
+        <li><a href="modules.html">Overview</a></li>
+        <li><a href="pixel-window.html">PixelWindow</a></li>
+        <li><a href="plot.html">Plotting</a></li>
+        <li><a href="raylib.html">raylib</a></li>
+        <li><a href="gtk.html">GTK</a></li>
+    </ul>
+    <p>More</p>
+    <ul>
+        <li><a href="examples.html">Examples</a></li>
+        <li><a href="https://github.com/bl1tmaps/mylo-lang">GitHub</a></li>
+    </ul>
+</nav>
+<main id="main">
+<h1>Plotting</h1>
+<p class="lead">2D and 3D plots, images and volumes, in the style of MATLAB. New to it? Start with the <a href="tutorial-4.html">tutorial</a>.</p>
+<p class="note">Plotting is in releases after 0.4.1. With an older one, <a href="download.html#source">build from source</a>.</p>
+<pre class="mylo" data-name="first.mylo"><code>import native "plot.mylo"
+
+f: Plot::Figure = Plot::figure(560, 340)
+f.plot([1, 2, 3, 4], [2, 5, 3, 6], "-o")
+f.show()</code></pre>
+<p>Two rules cover most of it:</p>
+<ul>
+    <li><strong>Give every argument.</strong> Use <code>""</code> for the usual style, and <code>[]</code> for values to be chosen for you.</li>
+    <li><strong>Styles change the last thing drawn.</strong> <code>f.plot(...)</code> then <code>f.line_width(3)</code> makes that line thicker.</li>
+</ul>
+<p>A mistake prints a message starting <code>[Plot]</code> and leaves that plot out.</p>
+<ul class="contents">
+    <li><a href="#steps">Axis steps</a></li>
+    <li><a href="#2d">2D plots</a></li>
+    <li><a href="#3d">3D plots</a></li>
+    <li><a href="#style">Style</a></li>
+    <li><a href="#show">Show and save</a></li>
+    <li><a href="#data">Make data</a></li>
+</ul>
+<h2 id="steps"><a href="#steps">Axis steps</a></h2>
+<p>Mylo picks steps of 1, 2 or 5 (or 10, 20, 50 and so on) that fit the labels, and ends the axis on one. To choose for yourself:</p>
+<pre class="mylo" data-img="img/plot-steps.png"><code>import native "plot.mylo"
+
+hours: f64[] = Plot::linspace(0, 24, 100)
+busy: f64[] = Plot::sin(hours * 0.26 - 1.5) * 0.4 + 0.5
+
+f: Plot::Figure = Plot::figure(640, 280)
+f.subplot(1, 2, 1)
+f.plot(hours, busy, "")
+f.title("Automatic")
+
+f.subplot(1, 2, 2)
+f.plot(hours, busy, "")
+f.xticks([0, 9, 17, 24])
+f.xticklabels(["12 am", "9 am", "5 pm", "12 am"])
+f.ystep(0.25)
+f.yformat("percent")
+f.title("Chosen")
+f.show()</code></pre>
+<figure><img src="img/plot-steps.png" alt="The same curve twice: with a tick every 5 hours, and with ticks at named times and percentages" width="1280" height="560" loading="lazy"></figure>
+<div class="wide"><table>
+<tr><th>Method</th><th></th></tr>
+<tr><td><code>xstep(6)</code></td><td>A tick every 6</td></tr>
+<tr><td><code>xtick_count(4)</code></td><td>At most 4 steps, still round</td></tr>
+<tr><td><code>xticks([0, 9, 17])</code></td><td>Ticks exactly here</td></tr>
+<tr><td><code>xticklabels(["a", "b"])</code></td><td>Names for the ticks</td></tr>
+<tr><td><code>xformat("%.2f")</code></td><td>How to write them: a C format, <code>percent</code>, <code>comma</code>, <code>si</code> (1.5k) or <code>sci</code></td></tr>
+<tr><td><code>xminor(5)</code></td><td>5 small steps in each step</td></tr>
+<tr><td><code>xlim(0, 24)</code></td><td>Where the axis starts and ends</td></tr>
+<tr><td><code>xlog(true)</code></td><td>A log scale</td></tr>
+<tr><td><code>xreverse(true)</code></td><td>Backwards</td></tr>
+<tr><td><code>xlabel("Time")</code></td><td>The label</td></tr>
+<tr><td><code>xauto()</code></td><td>Automatic again</td></tr>
+</table></div>
+<p>Each has a <code>y</code> and a <code>z</code> version, such as <code>ystep</code>.</p>
+<p><code>limits("tight")</code> ends the axes at the data, <code>limits("padded")</code> leaves a gap, and <code>limits("ticks")</code> is the usual.</p>
+<p>To read what was chosen, use <code>get_step("x")</code>, <code>get_ticks("x")</code>, <code>get_tick_labels("x")</code> and <code>get_limits("x")</code>.</p>
+<h2 id="2d"><a href="#2d">2D plots</a></h2>
+<h3 id="line"><a href="#line">Lines and markers</a></h3>
+<p><code>plot(x, y, style)</code> draws a line, markers or both.</p>
+<pre class="mylo" data-img="img/plot-line.png"><code>import native "plot.mylo"
+
+x: f64[] = Plot::linspace(0, 6, 13)
+
+f: Plot::Figure = Plot::figure(560, 340)
+f.plot(x, x, "b-")
+f.label("x")
+f.plot(x, x * x / 5, "r--")
+f.label("x² / 5")
+f.plot(x, Plot::sqrt(x) * 2, "k:o")
+f.label("2√x")
+f.legend_at("northwest")
+f.show()</code></pre>
+<figure><img src="img/plot-line.png" alt="A solid, a dashed and a dotted line with a legend" width="1120" height="680" loading="lazy"></figure>
+<p>A style is a colour, a line and a marker, in any order:</p>
+<div class="wide"><table>
+<tr><th>Part</th><th>Choices</th></tr>
+<tr><td>Colour</td><td><code>r g b c m y k w</code>, a name such as <code>orange</code>, or <code>#76bbdd</code></td></tr>
+<tr><td>Line</td><td><code>-</code> solid, <code>--</code> dashed, <code>:</code> dotted, <code>-.</code> both</td></tr>
+<tr><td>Marker</td><td><code>o . x + * s d ^ v &lt; &gt; p h</code></td></tr>
+</table></div>
+<h3 id="scatter"><a href="#scatter">Scatter and bubbles</a></h3>
+<p><code>scatter(x, y, style)</code> draws plain markers. <code>bubble(x, y, sizes, values)</code> sizes and colours each one.</p>
+<pre class="mylo" data-img="img/plot-scatter.png"><code>import native "plot.mylo"
+
+seed(4)
+sizes: f64[] = Plot::abs(Plot::randn(80)) * 9 + 4
+
+f: Plot::Figure = Plot::figure(560, 340)
+f.bubble(Plot::randn(80), Plot::randn(80), sizes, sizes)
+f.alpha(0.7)
+f.colorbar("Size")
+f.show()</code></pre>
+<figure><img src="img/plot-scatter.png" alt="Circles of different sizes and colours with a colour bar" width="1120" height="680" loading="lazy"></figure>
+<h3 id="bar"><a href="#bar">Bars</a></h3>
+<p><code>bar(names, heights)</code> draws one series. For several, give a row of heights for each name and the number of series.</p>
+<pre class="mylo" data-img="img/plot-bar.png"><code>import native "plot.mylo"
+
+f: Plot::Figure = Plot::figure(560, 340)
+f.bar_grouped(["Spring", "Summer", "Autumn"], [12, 9,  20, 15,  14, 11], 2)
+f.legend(["Walks", "Naps"])
+f.show()</code></pre>
+<figure><img src="img/plot-bar.png" alt="Grouped bars for three seasons, in two colours" width="1120" height="680" loading="lazy"></figure>
+<p><code>bar_stacked(names, heights, series)</code> stacks them. <code>barh(names, lengths)</code>, <code>barh_grouped(...)</code> and <code>barh_stacked(...)</code> go sideways.</p>
+<h3 id="hist"><a href="#hist">Histograms and box plots</a></h3>
+<p><code>hist(values, bins)</code> takes <code>[]</code>, a number of bins such as <code>[20]</code>, or their edges. <code>boxplot(values, name)</code> adds one box.</p>
+<pre class="mylo" data-img="img/plot-hist.png"><code>import native "plot.mylo"
+
+seed(2)
+a: f64[] = Plot::randn(500)
+
+f: Plot::Figure = Plot::figure(640, 340)
+f.subplot(1, 2, 1)
+f.hist(a, [20])
+f.subplot(1, 2, 2)
+f.boxplot(a, "A")
+f.boxplot(a * 1.5 + 2, "B")
+f.boxplot(a * 0.6 - 1, "C")
+f.show()</code></pre>
+<figure><img src="img/plot-hist.png" alt="A histogram beside three box plots" width="1280" height="680" loading="lazy"></figure>
+<p><code>boxplot_groups(values, groups)</code> makes a box for each number in <code>groups</code>.</p>
+<h3 id="area"><a href="#area">Error bars and areas</a></h3>
+<p><code>errorbar(x, y, error, style)</code> takes one error, or one for each point.</p>
+<pre class="mylo" data-img="img/plot-area.png"><code>import native "plot.mylo"
+
+x: f64[] = [1, 2, 3, 4, 5, 6]
+y: f64[] = [2, 3, 5, 4, 6, 8]
+
+f: Plot::Figure = Plot::figure(560, 340)
+f.fill_between(x, y - 1.5, y + 1.5, "#76bbdd")
+f.alpha(0.3)
+f.errorbar(x, y, [0.8], "b-o")
+f.show()</code></pre>
+<figure><img src="img/plot-area.png" alt="A line with error bars over a shaded band" width="1120" height="680" loading="lazy"></figure>
+<h3 id="heat"><a href="#heat">Heat maps and contours</a></h3>
+<p>A matrix is one array, a row at a time. <code>imagesc(z, rows, cols)</code> colours each value. <code>contour(x, y, z, levels)</code> draws lines of equal height, and <code>contourf</code> fills between them.</p>
+<pre class="mylo" data-img="img/plot-heat.png"><code>import native "plot.mylo"
+
+fn bumps(x: f64, y: f64) -&gt; f64 { ret sin(x) * cos(y) + x / 6 }
+x: f64[] = Plot::linspace(-3, 3, 60)
+z: f64[] = Plot::evaluate(x, x, "bumps")
+
+f: Plot::Figure = Plot::figure(640, 320)
+f.subplot(1, 2, 1)
+f.imagesc(z, 60, 60)
+f.colormap("inferno")
+f.subplot(1, 2, 2)
+f.contourf(x, x, z, [])
+f.contour(x, x, z, [])
+f.color("white")
+f.show()</code></pre>
+<figure><img src="img/plot-heat.png" alt="A heat map beside filled contours of the same bumps" width="1280" height="640" loading="lazy"></figure>
+<h3 id="quiver"><a href="#quiver">Arrows</a></h3>
+<p><code>quiver(x, y, u, v, color)</code> draws an arrow at each <code>x</code>, <code>y</code>, pointing along <code>u</code>, <code>v</code>.</p>
+<pre class="mylo" data-img="img/plot-quiver.png"><code>import native "plot.mylo"
+
+px: f64[] = []
+py: f64[] = []
+for (x in -4...4) {
+    for (y in -4...4) {
+        px = px + [x]
+        py = py + [y]
+    }
+}
+
+f: Plot::Figure = Plot::figure(400, 380)
+f.quiver(px, py, 0 - py, px, "")
+f.axis_equal()
+f.show()</code></pre>
+<figure><img src="img/plot-quiver.png" alt="A grid of arrows turning around the centre" width="800" height="760" loading="lazy"></figure>
+<h3 id="more-2d"><a href="#more-2d">The rest</a></h3>
+<div class="wide"><table>
+<tr><th>Method</th><th></th></tr>
+<tr><td><code>stem(x, y, style)</code>, <code>stairs(x, y, style)</code></td><td>Stalks, or steps</td></tr>
+<tr><td><code>area(x, y, color)</code></td><td>Filled down to 0</td></tr>
+<tr><td><code>polygon(x, y, color)</code></td><td>A filled shape</td></tr>
+<tr><td><code>pie(values, names)</code></td><td></td></tr>
+<tr><td><code>imshow(rgb, rows, cols)</code></td><td>A picture, from red, green and blue bytes</td></tr>
+<tr><td><code>imagesc_at(z, rows, cols, [x0, x1], [y0, y1])</code></td><td>A heat map in a given place</td></tr>
+<tr><td><code>errorbar_range(x, y, below, above, style)</code></td><td>Different errors each way</td></tr>
+<tr><td><code>hline(y, style)</code>, <code>vline(x, style)</code></td><td>A line right across</td></tr>
+<tr><td><code>text(x, y, text)</code></td><td></td></tr>
+</table></div>
+<h2 id="3d"><a href="#3d">3D plots</a></h2>
+<h3 id="surf"><a href="#surf">Surfaces</a></h3>
+<p><code>surf(x, y, z)</code> needs an <code>x</code> for each column, a <code>y</code> for each row and a <code>z</code> for every point. <code>evaluate</code> makes <code>z</code> from your function.</p>
+<pre class="mylo" data-img="img/plot-surf.png"><code>import native "plot.mylo"
+
+fn ripple(x: f64, y: f64) -&gt; f64 {
+    r: f64 = sqrt(x * x + y * y) + 0.001
+    ret sin(r) / r
+}
+x: f64[] = Plot::linspace(-10, 10, 101)
+
+f: Plot::Figure = Plot::figure(560, 400)
+f.surf(x, x, Plot::evaluate(x, x, "ripple"))
+f.shading("interp")
+f.lighting(true)
+f.colormap("coolwarm")
+f.show()</code></pre>
+<figure><img src="img/plot-surf.png" alt="A smooth, lit ripple coloured blue to red" width="1120" height="800" loading="lazy"></figure>
+<p><code>shading</code> is <code>faceted</code> (with lines), <code>flat</code> or <code>interp</code> (smooth).</p>
+<h3 id="plot3"><a href="#plot3">Points and lines</a></h3>
+<pre class="mylo" data-img="img/plot-plot3.png"><code>import native "plot.mylo"
+
+t: f64[] = Plot::linspace(0, 20, 200)
+
+f: Plot::Figure = Plot::figure(560, 400)
+f.plot3(Plot::cos(t), Plot::sin(t), t, "b-")
+f.scatter3(Plot::cos(t) * 0.5, Plot::sin(t) * 0.5, t, "r.")
+f.view(40, 25)
+f.show()</code></pre>
+<figure><img src="img/plot-plot3.png" alt="A spiral rising through a 3D box" width="1120" height="800" loading="lazy"></figure>
+<h3 id="volume"><a href="#volume">Volumes</a></h3>
+<p>A volume has a value for every <code>x</code>, then <code>y</code>, then <code>z</code>. <code>volshow</code> draws it like fog, and <code>isosurface</code> draws the surface where it crosses a value.</p>
+<pre class="mylo" data-img="img/plot-volume.png"><code>import native "plot.mylo"
+
+fn ring(x: f64, y: f64, z: f64) -&gt; f64 {
+    d: f64 = sqrt(x * x + y * y) - 0.75
+    ret Plot::exp(0 - (d * d + z * z) * 30) + Plot::exp(0 - (x * x + y * y + z * z) * 12)
+}
+p: f64[] = Plot::linspace(-1, 1, 32)
+v: f64[] = Plot::evaluate3(p, p, p, "ring")
+
+f: Plot::Figure = Plot::figure(640, 340)
+f.subplot(1, 2, 1)
+f.volshow(v, [32, 32, 32])
+f.threshold(0.1)
+f.colormap("turbo")
+f.subplot(1, 2, 2)
+f.isosurface(v, [32, 32, 32], 0.5, "orange")
+f.lighting(true)
+f.show()</code></pre>
+<figure><img src="img/plot-volume.png" alt="A glowing ball inside a ring, beside the same ring as a solid surface" width="1280" height="680" loading="lazy"></figure>
+<h3 id="more-3d"><a href="#more-3d">The rest</a></h3>
+<div class="wide"><table>
+<tr><th>Method</th><th></th></tr>
+<tr><td><code>mesh(x, y, z)</code></td><td>A surface as a wire net</td></tr>
+<tr><td><code>surf_colored(x, y, z, values)</code></td><td>Coloured by something other than height</td></tr>
+<tr><td><code>surface(x, y, z, rows, cols)</code></td><td>An <code>x</code>, <code>y</code> and <code>z</code> for every point, for shapes such as a ball</td></tr>
+<tr><td><code>contour3(x, y, z, levels)</code></td><td>Contours at their own height</td></tr>
+<tr><td><code>bar3(z, rows, cols)</code></td><td>3D bars</td></tr>
+<tr><td><code>bubble3(x, y, z, values)</code></td><td>Points with their own colours</td></tr>
+<tr><td><code>slice(values, size, xs, ys, zs)</code></td><td>Flat cuts through a volume</td></tr>
+<tr><td><code>text3(x, y, z, text)</code></td><td></td></tr>
+</table></div>
+<h2 id="style"><a href="#style">Style</a></h2>
+<p>These change the last thing drawn:</p>
+<div class="wide"><table>
+<tr><th>Method</th><th></th></tr>
+<tr><td><code>color("teal")</code>, <code>rgb(0, 128, 128)</code></td><td>Its colour</td></tr>
+<tr><td><code>style("r--")</code></td><td>Colour, line and marker together</td></tr>
+<tr><td><code>line_width(2)</code>, <code>marker_size(8)</code></td><td></td></tr>
+<tr><td><code>edge_color("black")</code>, <code>hollow(true)</code></td><td>Outlines</td></tr>
+<tr><td><code>alpha(0.5)</code></td><td>See-through, from 0 to 1</td></tr>
+<tr><td><code>label("Monday")</code></td><td>Its name in the legend</td></tr>
+<tr><td><code>bar_width(0.5)</code>, <code>arrow_scale(2)</code></td><td></td></tr>
+<tr><td><code>opacity(2)</code>, <code>threshold(0.1)</code>, <code>brightest(true)</code></td><td>For volumes: how thick the fog is, what to hide, and only the brightest value</td></tr>
+</table></div>
+<p>These change the axes:</p>
+<div class="wide"><table>
+<tr><th>Method</th><th></th></tr>
+<tr><td><code>title("...")</code></td><td></td></tr>
+<tr><td><code>grid(true)</code>, <code>minor_grid(true)</code></td><td></td></tr>
+<tr><td><code>legend(["a", "b"])</code></td><td>Names everything at once</td></tr>
+<tr><td><code>legend_at("southeast")</code></td><td>Or <code>outside</code>. By default it goes in the emptiest corner</td></tr>
+<tr><td><code>colorbar("Height")</code></td><td></td></tr>
+<tr><td><code>colormap("plasma")</code></td><td><code>viridis</code> <code>plasma</code> <code>inferno</code> <code>turbo</code> <code>jet</code> <code>hot</code> <code>cool</code> <code>gray</code> <code>bone</code> <code>coolwarm</code> <code>hsv</code></td></tr>
+<tr><td><code>clim(0, 1)</code></td><td>The values at each end of the colours</td></tr>
+<tr><td><code>axis_equal()</code>, <code>axis_off()</code></td><td>One unit the same length each way, or no axes</td></tr>
+<tr><td><code>view(40, 25)</code>, <code>zoom(1.5)</code></td><td>The angle in 3D: round, then up</td></tr>
+</table></div>
+<p>And these the whole figure:</p>
+<div class="wide"><table>
+<tr><th>Method</th><th></th></tr>
+<tr><td><code>subplot(rows, cols, position)</code></td><td>Draws in one cell of a grid. 1 is the top left</td></tr>
+<tr><td><code>subplot_span(rows, cols, first, last)</code></td><td>Covers several cells</td></tr>
+<tr><td><code>suptitle("...")</code></td><td>A title over everything</td></tr>
+<tr><td><code>name("...")</code></td><td>The window's title</td></tr>
+<tr><td><code>dark(true)</code>, <code>font_size(12)</code></td><td></td></tr>
+<tr><td><code>quality(2)</code></td><td>How smooth edges are</td></tr>
+<tr><td><code>clf()</code>, <code>close()</code></td><td>Empty it, or finish with it</td></tr>
+</table></div>
+<h2 id="show"><a href="#show">Show and save</a></h2>
+<p><code>f.show()</code> shows one figure. <code>Plot::show()</code> shows them all. Both wait until the windows close.</p>
+<div class="wide"><table>
+<tr><th>In the window</th><th></th></tr>
+<tr><td>Drag</td><td>Move, or turn in 3D</td></tr>
+<tr><td>Wheel, <code>+</code>, <code>-</code></td><td>Zoom</td></tr>
+<tr><td>Arrows</td><td>Move or turn</td></tr>
+<tr><td><code>R</code></td><td>Start again</td></tr>
+<tr><td><code>G</code></td><td>Grid</td></tr>
+<tr><td><code>S</code></td><td>Save a PNG</td></tr>
+<tr><td><code>Esc</code></td><td>Close</td></tr>
+</table></div>
+<p><code>f.save("plot.png")</code> saves without a window. <code>f.render(rgb, width, height)</code> draws into your own <code>u8[]</code>, for use in a <a href="pixel-window.html">PixelWindow</a> game.</p>
+<h3 id="imgui"><a href="#imgui">In one window with tabs</a></h3>
+<p><code>plot_imgui.mylo</code> shows every figure in one window, with buttons and boxes for the axis steps:</p>
+<pre class="mylo" data-name="tabs.mylo"><code>import native "plot_imgui.mylo"
+
+f: Plot::Figure = Plot::figure(560, 340)
+f.plot([1, 2, 3], [4, 1, 5], "")
+PlotUI::show()</code></pre>
+<h3 id="headless"><a href="#headless">Without a screen</a></h3>
+<p>Set <code>MYLO_PLOT_HEADLESS</code> to a folder, and <code>show</code> saves each figure there instead:</p>
+<pre class="sh" data-test><code>mkdir -p charts
+MYLO_PLOT_HEADLESS=charts mylo first.mylo
+ls charts</code></pre>
+<pre class="out"><code>figure1.png</code></pre>
+<h2 id="data"><a href="#data">Make data</a></h2>
+<div class="wide"><table>
+<tr><th>Function</th><th></th></tr>
+<tr><td><code>Plot::linspace(first, last, n)</code></td><td><code>n</code> evenly spaced numbers</td></tr>
+<tr><td><code>Plot::randn(n)</code></td><td><code>n</code> random numbers around 0</td></tr>
+<tr><td><code>Plot::evaluate(x, y, "f")</code></td><td>Your function at every point of a grid</td></tr>
+<tr><td><code>Plot::evaluate3(x, y, z, "f")</code></td><td>The same for a volume</td></tr>
+<tr><td><code>Plot::add(a, b)</code></td><td>Adds two arrays. <code>+</code> would join them</td></tr>
+<tr><td><code>Plot::exp</code>, <code>log</code>, <code>log10</code>, <code>sqrt</code>, <code>abs</code>, <code>sin</code>, <code>cos</code>, <code>tan</code>, <code>tanh</code></td><td>For a number or a whole array</td></tr>
+</table></div>
+<footer>
+<div class="dog" role="img" aria-label="A very long sausage dog"><i></i><i></i><i></i></div>
+<p>Mylo is <a href="https://github.com/bl1tmaps/mylo-lang/blob/main/LICENSE.txt">MIT licensed</a>. Something wrong? <a href="https://github.com/bl1tmaps/mylo-lang/issues">Open an issue</a>.</p>
+</footer>
+</main>
+</div>
+</body>
+</html>

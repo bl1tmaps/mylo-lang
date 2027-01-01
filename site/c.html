@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Using C - Mylo</title>
+<meta name="description" content="Call C functions from Mylo, write C in scripts, and pass strings, structs, arrays and handles.">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<div class="site">
+<div class="to-menu"><a href="index.html"><img src="img/mylo.svg" alt="Mylo" width="713" height="263"></a> <a href="#menu">Menu</a></div>
+<nav id="menu">
+    <a href="index.html"><img src="img/mylo.svg" alt="Mylo" width="713" height="263"></a>
+    <p>Start</p>
+    <ul>
+        <li><a href="download.html">Download</a></li>
+        <li><a href="tutorial-1.html">1. First steps</a></li>
+        <li><a href="tutorial-2.html">2. Count words</a></li>
+        <li><a href="tutorial-3.html">3. Make Pong</a></li>
+        <li><a href="tutorial-4.html">4. Plot data</a></li>
+        <li><a href="tutorial-5.html">5. Call C</a></li>
+    </ul>
+    <p>Reference</p>
+    <ul>
+        <li><a href="language.html">Language</a></li>
+        <li><a href="stdlib.html">Standard library</a></li>
+        <li><a href="c.html">Using C</a></li>
+        <li><a href="tools.html">Tools</a></li>
+    </ul>
+    <p>Modules</p>
+    <ul>
+        <li><a href="modules.html">Overview</a></li>
+        <li><a href="pixel-window.html">PixelWindow</a></li>
+        <li><a href="plot.html">Plotting</a></li>
+        <li><a href="raylib.html">raylib</a></li>
+        <li><a href="gtk.html">GTK</a></li>
+    </ul>
+    <p>More</p>
+    <ul>
+        <li><a href="examples.html">Examples</a></li>
+        <li><a href="https://github.com/bl1tmaps/mylo-lang">GitHub</a></li>
+    </ul>
+</nav>
+<main id="main">
+<h1>Using C</h1>
+<p class="lead">How values cross between Mylo and C. The <a href="tutorial-5.html">tutorial</a> is an easier start.</p>
+<ul class="contents">
+    <li><a href="#ways">Which way to use</a></li>
+    <li><a href="#cfn">Declare a C function</a></li>
+    <li><a href="#blocks">Write a C block</a></li>
+    <li><a href="#types">Types on each side</a></li>
+    <li><a href="#handles">Keep a C object</a></li>
+    <li><a href="#bind">Make a module</a></li>
+    <li><a href="#build">Build a program</a></li>
+    <li><a href="#cmake">Use CMake</a></li>
+</ul>
+<h2 id="ways"><a href="#ways">Which way to use</a></h2>
+<div class="wide"><table>
+<tr><th>You want to</th><th>Use</th><th>Needs a compiler</th></tr>
+<tr><td>Call a function from the C library, or one already in <code>mylo</code></td><td><a href="#cfn"><code>cfn</code></a></td><td>No</td></tr>
+<tr><td>Write C that scripts can import</td><td><a href="#bind"><code>--bind</code></a></td><td>Yes</td></tr>
+<tr><td>Ship one native program</td><td><a href="#build"><code>--build</code></a></td><td>Yes</td></tr>
+</table></div>
+<p>The last two also need <a href="download.html#source">Mylo's source</a> for its headers. The commands on this page are run from that folder.</p>
+<h2 id="cfn"><a href="#cfn">Declare a C function</a></h2>
+<pre class="mylo"><code>cfn strlen(text: string) -&gt; i64
+cfn pow(x: f64, y: f64) -&gt; f64
+
+print(strlen("sausage"))
+print(pow(2, 10))</code></pre>
+<pre class="out"><code>7
+1024</code></pre>
+<p>If Mylo can't find the function, it says so before running anything:</p>
+<pre class="mylo" data-fails><code>cfn bark(times: i32)
+bark(2)</code></pre>
+<pre class="out"><code>native function bark was not found</code></pre>
+<p>Limits when a script runs without compiling:</p>
+<ul>
+    <li>At most 4 arguments if it returns an <code>f64</code> or a string.</li>
+    <li>Arguments with fractions only work if all of them have one, and there are 1 or 2.</li>
+</ul>
+<p>Compiled code has neither limit.</p>
+<h2 id="blocks"><a href="#blocks">Write a C block</a></h2>
+<p>List what goes in with its C name, type and value. <code>-&gt;</code> says what comes out.</p>
+<pre class="mylo" data-name="blocks.mylo" data-run="build"><code>width: f64 = 3
+height: f64 = 4
+
+longest: f64 = C(w: f64 = width, h: f64 = height) -&gt; f64 {
+    return sqrt(w * w + h * h);
+}
+print(longest)
+
+C(name: string = "Mylo") {
+    printf("%s from C\n", name);
+}</code></pre>
+<pre class="sh" data-test><code>mylo --build blocks.mylo &gt; build.log
+cc out.c src/{vm,mylolib,utils,debug_adapter,compiler,vm_options}.c -Isrc -lm -o blocks
+./blocks</code></pre>
+<pre class="out"><code>5
+Mylo from C</code></pre>
+<p><code>import C "header.h"</code> adds an <code>#include</code>.</p>
+<h2 id="types"><a href="#types">Types on each side</a></h2>
+<div class="wide"><table>
+<tr><th>Mylo</th><th>C</th></tr>
+<tr><td><code>i32</code>, <code>u8</code>, <code>i64</code> and so on</td><td><code>int</code>, <code>unsigned char</code>, <code>long long</code> and so on</td></tr>
+<tr><td><code>f32</code>, <code>f64</code></td><td><code>float</code>, <code>double</code></td></tr>
+<tr><td><code>bool</code></td><td><code>bool</code></td></tr>
+<tr><td><code>string</code></td><td><code>char*</code>. Mylo owns it, so don't free it</td></tr>
+<tr><td><code>u8[]</code>, <code>i32[]</code>, <code>f64[]</code></td><td>A pointer to the items, with no copying. Pass the length too</td></tr>
+<tr><td>A struct <code>Dog</code></td><td><code>c_Dog*</code> going in, <code>c_Dog</code> coming out</td></tr>
+<tr><td>A struct in a module, <code>Pets::Dog</code></td><td><code>c_Pets_Dog</code></td></tr>
+</table></div>
+<pre class="mylo" data-name="types.mylo" data-run="build"><code>struct Point {
+    x: f64,
+    y: f64
+}
+
+// A struct comes back.
+p: Point = C() -&gt; Point {
+    c_Point out;
+    out.x = 1.5;
+    out.y = 2;
+    return out;
+}
+print(p.x)
+
+// A struct and an array go in. C can change both.
+data: u8[] = [1, 2, 3]
+C(point: Point = p, items: u8[] = data, n: i32 = len(data)) {
+    point-&gt;y = 10;
+    for (int i = 0; i &lt; n; i++) items[i] *= 2;
+}
+print(p.y)
+print(data[2])</code></pre>
+<pre class="sh" data-test><code>mylo --build types.mylo &gt; build.log
+cc out.c src/{vm,mylolib,utils,debug_adapter,compiler,vm_options}.c -Isrc -lm -o types
+./types</code></pre>
+<pre class="out"><code>1.5
+10
+6</code></pre>
+<h2 id="handles"><a href="#handles">Keep a C object</a></h2>
+<p>To hold on to something Mylo has no type for, store it and keep its number. <code>MYLO_STORE</code> copies the object and remembers its type. <code>MYLO_RETRIEVE</code> gives a pointer to it, or <code>NULL</code> if the number or type is wrong.</p>
+<pre class="mylo" data-name="handles.mylo" data-run="build"><code>import C "time.h"
+
+timer: i32 = C() -&gt; i32 {
+    struct tm date = {0};
+    date.tm_year = 126;
+    return MYLO_STORE(date, "tm");
+}
+
+C(id: i32 = timer) {
+    struct tm* date = MYLO_RETRIEVE(id, struct tm, "tm");
+    if (date) printf("%d\n", date-&gt;tm_year + 1900);
+}</code></pre>
+<pre class="sh" data-test><code>mylo --build handles.mylo &gt; build.log
+cc out.c src/{vm,mylolib,utils,debug_adapter,compiler,vm_options}.c -Isrc -lm -o handles
+./handles</code></pre>
+<pre class="out"><code>2026</code></pre>
+<h2 id="bind"><a href="#bind">Make a module</a></h2>
+<p><code>mylo --bind file.mylo</code> writes <code>file.mylo_bind.c</code>. Compile it to a library with the same name as the script, beside the script:</p>
+<div class="wide"><table>
+<tr><th>System</th><th>Command</th></tr>
+<tr><td>Linux</td><td><code>cc -shared -fPIC file.mylo_bind.c -Isrc -o file.so</code></td></tr>
+<tr><td>macOS</td><td><code>cc -shared -fPIC -undefined dynamic_lookup file.mylo_bind.c -Isrc -o file.so</code></td></tr>
+<tr><td>Windows</td><td><code>cl /LD file.mylo_bind.c /Isrc /Fe:file.dll</code></td></tr>
+</table></div>
+<p>Then <code>import native "file.mylo"</code> loads both. The <a href="tutorial-5.html#module">tutorial</a> has a whole example.</p>
+<p>Link any C libraries you use in the same command, such as <code>-lX11</code>.</p>
+<h2 id="build"><a href="#build">Build a program</a></h2>
+<p><code>mylo --build file.mylo</code> writes <code>out.c</code>, which holds your script's bytecode and C. Compile it with the VM:</p>
+<pre class="sh" data-test><code>mylo --build blocks.mylo &gt; build.log
+cc out.c src/vm.c src/mylolib.c src/utils.c src/debug_adapter.c \
+    src/compiler.c src/vm_options.c -Isrc -lm -o my_program</code></pre>
+<p class="note">The command that <code>mylo --build</code> prints leaves out four of these files, and doesn't link. Use this one.</p>
+<p>If the script imports native modules, add their C files too.</p>
+<h2 id="cmake"><a href="#cmake">Use CMake</a></h2>
+<p><code>cmake/MyloUtils.cmake</code> does both for you:</p>
+<pre class="text"><code>include(MyloUtils)
+mylo_add_binding(TARGET my_module SOURCE my_module.mylo LINKS raylib)
+mylo_add_executable(TARGET my_game SOURCE main.mylo)</code></pre>
+<p>The <a href="https://github.com/bl1tmaps/mylo-lang/blob/main/cmake/README.md">CMake guide</a> has a full project.</p>
+<footer>
+<div class="dog" role="img" aria-label="A very long sausage dog"><i></i><i></i><i></i></div>
+<p>Mylo is <a href="https://github.com/bl1tmaps/mylo-lang/blob/main/LICENSE.txt">MIT licensed</a>. Something wrong? <a href="https://github.com/bl1tmaps/mylo-lang/issues">Open an issue</a>.</p>
+</footer>
+</main>
+</div>
+</body>
+</html>

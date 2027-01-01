@@ -97,6 +97,11 @@ void disassemble(VM* vm) {
                 i += len;
                 break;
             }
+            case OP_PSH_NUM: {
+                int idx = vm->bytecode[i++];
+                printf("[%d] (%g)", idx, vm->constants[idx]);
+                break;
+            }
             case OP_PSH_STR: {
                 int idx = vm->bytecode[i++];
                 printf("[%d] (\"%s\")", idx, vm->string_pool[idx]);
@@ -312,10 +317,15 @@ void print_help() {
     printf("    ./mylo --repl\n\n");
 
     SET_COLOUR(FG_GRAY, BG_DEFAULT);
+    printf("  Build a bytecoded binary:\n");
+    SET_COLOUR(FG_DEFAULT, BG_DEFAULT);
+    printf("    ./mylo --bundle my_app.mylo\n\n");
+
+    SET_COLOUR(FG_GRAY, BG_DEFAULT);
     printf("  Build a native application (with or without inline C Code):\n");
     SET_COLOUR(FG_DEFAULT, BG_DEFAULT);
     printf("    ./mylo --build my_file.mylo                               "); SET_COLOUR(FG_GRAY, BG_DEFAULT); printf("<-- Produced out.c \n "); SET_COLOUR(FG_DEFAULT, BG_DEFAULT);
-    printf("    cc out.c src/vm.c src/mylolib.c -o mylo_app -Isrc -lm    "); SET_COLOUR(FG_GRAY, BG_DEFAULT); printf("<-- Uses GNU / C Compiler to build native Executable \n "); SET_COLOUR(FG_DEFAULT, BG_DEFAULT);
+    printf("    cc out.c " MYLO_BUILD_SOURCES " \\\n        -Isrc -o mylo_app -lm                                "); SET_COLOUR(FG_GRAY, BG_DEFAULT); printf("<-- Uses GNU / C Compiler to build native Executable \n "); SET_COLOUR(FG_DEFAULT, BG_DEFAULT);
     printf("   ./mylo_app                                                "); SET_COLOUR(FG_GRAY, BG_DEFAULT); printf("<-- Runs like any other executable, with bundled VM. \n\n "); SET_COLOUR(FG_DEFAULT, BG_DEFAULT);
 
 
@@ -338,7 +348,7 @@ void print_help() {
     printf(" ```\n\n");
     // Reset at end just in case
     SET_COLOUR(FG_GRAY, BG_DEFAULT);
-    printf(" More examples, documentation and guides at "); SET_COLOUR(FG_CYAN, BG_DEFAULT); printf("https://github.com/blitmaps/mylo-lang/tree/main/docs\n");
+    printf(" More examples, documentation and guides at "); SET_COLOUR(FG_CYAN, BG_DEFAULT); printf("https://github.com/bl1tmaps/mylo-lang/tree/main/docs\n");
     SET_COLOUR(FG_DEFAULT, BG_DEFAULT);
 
 }
@@ -377,6 +387,10 @@ static void print_config(const MyloVMOptions* opts, const char* source) {
 
 
 int main(int argc, char** argv) {
+    // Modules are found beside this file, and --bundle copies it.
+    static char exe_path[1024];
+    get_executable_path(exe_path, sizeof(exe_path), argv[0]);
+    if (argc > 0) argv[0] = exe_path;
     get_executable_dir(mylo_exe_dir, sizeof(mylo_exe_dir), argv[0]);
 
     // A bundled program takes its settings from beside the executable.
