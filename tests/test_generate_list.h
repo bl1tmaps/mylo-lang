@@ -482,6 +482,48 @@ inline TestOutput test_list_concat() {
     return run_source_test(src, expected);
 }
 
+inline TestOutput test_typed_list_concat() {
+    std::string src =
+    "a: f64[] = [1, 2.5]\n"
+    "a = a + [3]\n"
+    "print(a)\n"
+    "b: i32[] = [1, 2]\n"
+    "print(b + [3, 4])\n"
+    "print([0] + b)\n"
+    "c: u8[] = [7]\n"
+    "print(c + b)\n"
+    "for (i in 0...2) { a = a + [i * 0.5] }\n"
+    "print(a)\n";
+
+    std::string expected = "[1, 2.5, 3]\n[1, 2, 3, 4]\n[0, 1, 2]\n[7, 1, 2]\n[1, 2.5, 3, 0, 0.5, 1]\n";
+    return run_source_test(src, expected);
+}
+
+inline TestOutput test_elementwise_math() {
+    std::string src =
+    "a: f64[] = [1, 2.5, 4]\n"
+    "b: i32[] = [2, 2, 5]\n"
+    "print(a * b)\n"
+    "print(a * a - b)\n"
+    "print(b / [2, 4, 5])\n"
+    "print(b % [2, 3, 3])\n";
+    return run_source_test(src, "[2, 5, 20]\n[-1, 4.25, 11]\n[1, 0.5, 1]\n[0, 2, 2]\n");
+}
+
+// Each result is too big for what's left of the arena, so the arena moves during the operation.
+inline TestOutput test_array_math_while_growing() {
+    std::string src =
+    "a: f64[] = [0...600000]\n"
+    "b: f64[] = a * 2\n"
+    "print(b[600000])\n"
+    "c: f64[] = b + [5]\n"
+    "print(c[600000])\n"
+    "print(c[600001])\n"
+    "d: f64[] = c + c\n"
+    "print(d[1200002])\n";
+    return run_source_test(src, "1200000\n1200000\n5\n1200000\n");
+}
+
 inline TestOutput test_string_concat() {
 
     std::string src = """"
@@ -1921,6 +1963,9 @@ inline void test_generate_list() {
     ADD_TEST("Test Namespace", test_namespace);
     ADD_TEST("Test List Array", test_list_array);
     ADD_TEST("Test List Concatenation", test_list_concat);
+    ADD_TEST("Test Typed List Concatenation", test_typed_list_concat);
+    ADD_TEST("Test Elementwise Array Math", test_elementwise_math);
+    ADD_TEST("Test Array Math While Growing", test_array_math_while_growing);
     ADD_TEST("Test List Slicing", test_list_slices);
     ADD_TEST("Test Func. Iter. Passing", test_func_iterator_passing);
     ADD_TEST("Test For Loop Break", test_for_break);

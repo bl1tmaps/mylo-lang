@@ -385,6 +385,15 @@ vals: i32[] = [10, 11, 12]
 vals % 2       // [0, 1, 0]
 ```
 
+`-`, `*`, `/` and `%` also work between two arrays of the same length, element by element. `+` joins
+them instead: see [Adding to or Concatenating Arrays](#adding-to-or-concatenating-arrays).
+
+```javascript
+x: f64[] = [1, 2, 3]
+x * x             // [1, 4, 9]
+x - [1, 1, 2]     // [0, 1, 1]
+```
+
 #### String Broadcasting
 You can add strings to an array to **prepend** or **append** text to every element.
 

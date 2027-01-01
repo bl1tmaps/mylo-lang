@@ -23,7 +23,8 @@
 #define MAX_IDENTIFIER 256
 #define MAX_STRUCTS 64
 #define MAX_FIELDS 64
-#define MAX_NATIVES 128
+#define MAX_METHODS 128     // per struct
+#define MAX_NATIVES 256     // the standard library plus every imported C function
 #define MAX_FFI_ARGS 16
 #define MAX_C_BLOCK_SIZE 1024
 #define MAX_LOOP_NESTING 32
