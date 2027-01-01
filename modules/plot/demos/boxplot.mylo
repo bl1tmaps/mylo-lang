@@ -1,0 +1,13 @@
+import native "../plot.mylo"
+
+// Box plots: the middle half of the values, the median, whiskers to 1.5 times the box, and outliers.
+seed(7)
+f: Plot::Figure = Plot::figure(800, 550)
+f.boxplot(Plot::randn(200) * 8 + 50, "Control")
+f.boxplot(Plot::randn(200) * 12 + 58, "Drug A")
+f.boxplot(Plot::randn(200) * 6 + 66, "Drug B")
+f.boxplot(Plot::randn(40) * 15 + 45 , "Drug C")
+f.title("Response by treatment")
+f.ylabel("Response (ms)")
+f.grid(true)
+f.show()

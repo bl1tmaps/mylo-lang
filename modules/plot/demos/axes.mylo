@@ -1,0 +1,58 @@
+import native "../plot.mylo"
+
+// Axis steps: chosen for you, and set by hand.
+f: Plot::Figure = Plot::figure(1100, 850)
+f.suptitle("Axis steps")
+t: f64[] = Plot::linspace(0, 24, 200)
+y: f64[] = Plot::sin(t * 0.26) * 4 + 15
+
+f.subplot(3, 3, 1)
+f.plot(t, y, "")
+f.title("Automatic")
+
+f.subplot(3, 3, 2)
+f.plot(t, y, "")
+f.xstep(6)
+f.ystep(2)
+f.title("xstep(6), ystep(2)")
+
+f.subplot(3, 3, 3)
+f.plot(t, y, "")
+f.xticks([0, 9, 12, 17, 24])
+f.xticklabels(["Midnight", "Work", "Lunch", "Home", "Midnight"])
+f.title("Named ticks")
+
+f.subplot(3, 3, 4)
+f.plot(t, Plot::exp(t * 0.5), "")
+f.title("Large values")
+
+f.subplot(3, 3, 5)
+f.plot(t, Plot::exp(t * 0.5), "")
+f.ylog(true)
+f.grid(true)
+f.title("Log scale")
+
+f.subplot(3, 3, 6)
+f.plot(t, t * 0.001 + 101325, "")
+f.title("Small changes")
+
+f.subplot(3, 3, 7)
+f.plot(t, t * 52000, "")
+f.yformat("comma")
+f.title("Thousands commas")
+
+f.subplot(3, 3, 8)
+f.plot(t, t / 24, "")
+f.yformat("percent")
+f.xtick_count(4)
+f.title("Percent, about 4 steps")
+
+f.subplot(3, 3, 9)
+f.plot(t, y, "")
+f.xstep(6)
+f.xminor(6)
+f.minor_grid(true)
+f.grid(true)
+f.xlim(0, 24)
+f.title("Minor ticks")
+f.show()

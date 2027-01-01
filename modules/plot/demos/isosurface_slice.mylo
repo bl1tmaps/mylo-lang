@@ -1,0 +1,22 @@
+import native "../plot.mylo"
+
+// Two ways into a volume: the surface where it crosses a value, and planes through it.
+fn gyroid(x: f64, y: f64, z: f64) -> f64 {
+    ret sin(x) * cos(y) + sin(y) * cos(z) + sin(z) * cos(x)
+}
+fn ball(x: f64, y: f64, z: f64) -> f64 { ret sqrt(x * x + y * y + z * z) * cos(x) }
+p: f64[] = Plot::linspace(-4, 4, 34)
+size: i32[] = [34, 34, 34]
+
+f: Plot::Figure = Plot::figure(1050, 500)
+f.subplot(1, 2, 1)
+f.isosurface(Plot::evaluate3(p, p, p, "gyroid"), size, 0.2, "orange")
+f.axis_equal()
+f.title("Isosurface")
+f.subplot(1, 2, 2)
+f.slice(Plot::evaluate3(p, p, p, "ball"), size, [12], [26], [8])
+f.axis_equal()
+f.colormap("coolwarm")
+f.colorbar("")
+f.title("Slices")
+f.show()

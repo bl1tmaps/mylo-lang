@@ -1,0 +1,6 @@
+import native "../plot.mylo"
+
+f: Plot::Figure = Plot::figure(640, 480)
+f.pie([42, 27, 16, 10, 5], ["Rent", "Food", "Travel", "Fun", "Other"])
+f.title("Where it goes")
+f.show()

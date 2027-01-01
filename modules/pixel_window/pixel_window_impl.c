@@ -4,18 +4,11 @@
 #define TINY_DRAW_IMPLEMENTATION
 #include "tiny_draw.h"
 
+#define TINY_GLYPH_IMPLEMENTATION
 #include "tiny_glyph.h"
 
 #ifdef __cplusplus
 extern "C" {
-#endif
-
-#ifndef PW_EXPORT
-#if defined(_WIN32) || defined(__WIN32__) || defined(WIN32)
-#define PW_EXPORT __declspec(dllexport)
-#else
-#define PW_EXPORT
-#endif
 #endif
 
 PW_EXPORT float pw_get_mouse_x(PixelWindow* win) {
@@ -85,6 +78,22 @@ PW_EXPORT void pw_update_window_id(int handle, const uint8_t* rgb_buffer) {
     if (win) pw_update_window(win, rgb_buffer);
 }
 
+// The same, from the address of a picture that C code keeps.
+PW_EXPORT void pw_update_window_from(int handle, intptr_t pixels) {
+    if (pixels) pw_update_window_id(handle, (const uint8_t*)pixels);
+}
+
+// The percentage to enlarge a window this size by to suit the display's scale and still fit the screen.
+PW_EXPORT int pw_fit_percent(int width, int height) {
+    float scale = 1.0f;
+    int screen_w = 0, screen_h = 0;
+    if (width < 1 || height < 1 || !pw_display(&scale, &screen_w, &screen_h)) return 100;
+    if (scale < 1.0f) scale = 1.0f;
+    // Some room is left for the title bar and panels.
+    float fit_w = screen_w * 0.95f / width, fit_h = screen_h * 0.88f / height, fit = fit_w < fit_h ? fit_w : fit_h;
+    return (int)((scale < fit ? scale : fit) * 100.0f);
+}
+
 PW_EXPORT void pw_destroy_window_id(int handle) {
     if (handle > 0 && handle < 64 && s_pw_window_table[handle]) {
         pw_destroy_window(s_pw_window_table[handle]);
@@ -102,6 +111,11 @@ PW_EXPORT float pw_get_mouse_x_id(int handle) {
 PW_EXPORT float pw_get_mouse_y_id(int handle) {
     PixelWindow* win = pw_resolve_handle(handle);
     return pw_get_mouse_y(win);
+}
+
+PW_EXPORT float pw_get_mouse_wheel_id(int handle) {
+    PixelWindow* win = pw_resolve_handle(handle);
+    return win ? pw_get_input(win)->mouse_wheel : 0.0f;
 }
 
 PW_EXPORT bool pw_is_mouse_down_id(int handle, int button) {

@@ -189,7 +189,7 @@ struct StructDef {
     int field_types[MAX_FIELDS]; // Added to store type IDs
     bool field_is_array[MAX_FIELDS];
     int field_count;
-    char methods[MAX_FIELDS][MAX_IDENTIFIER];
+    char methods[MAX_METHODS][MAX_IDENTIFIER];
     int method_count;
 } struct_defs[MAX_STRUCTS];
 
@@ -423,6 +423,14 @@ int find_cfn(char *name) {
     return -1;
 }
 
+// Claims the next C function slot. Each one also needs a native id after the standard library's.
+static int next_ffi_index() {
+    int std_count = 0;
+    while (std_library[std_count].name != NULL) std_count++;
+    if (std_count + ffi_count >= MAX_NATIVES) error("Too many C functions (the limit is %d)", MAX_NATIVES - std_count);
+    return ffi_count++;
+}
+
 void dynamic_cfn_invoker(VM* vm) {
     int id = vm->bytecode[vm->ip - 1];
     int std_count = 0;
@@ -587,7 +595,7 @@ static void parse_cfn_decl() {
     char mangled_name[MAX_IDENTIFIER * 2];
     get_mangled_name(mangled_name, name);
 
-    int ffi_idx = ffi_count++;
+    int ffi_idx = next_ffi_index();
     ffi_blocks[ffi_idx].id = ffi_idx;
     ffi_blocks[ffi_idx].arg_count = 0;
     strcpy(ffi_blocks[ffi_idx].c_symbol_name, name);
@@ -1328,7 +1336,7 @@ void factor() {
         }
     } else if (curr.type == TK_ID && strcmp(curr.text, "C") == 0) {
         match(TK_ID);
-        int ffi_idx = ffi_count++;
+        int ffi_idx = next_ffi_index();
         ffi_blocks[ffi_idx].id = ffi_idx;
         ffi_blocks[ffi_idx].c_symbol_name[0] = '\0';
         ffi_blocks[ffi_idx].func_name[0] = '\0';
@@ -1842,7 +1850,7 @@ static void parse_print() {
 
 static void parse_c_block_stmt() {
     match(TK_ID);
-    int ffi_idx = ffi_count++;
+    int ffi_idx = next_ffi_index();
     ffi_blocks[ffi_idx].id = ffi_idx; 
     ffi_blocks[ffi_idx].c_symbol_name[0] = '\0';
     ffi_blocks[ffi_idx].func_name[0] = '\0';
@@ -2086,7 +2094,7 @@ static void parse_import() {
             match(TK_STR);
             return;
         }
-        int ffi_idx = ffi_count++;
+        int ffi_idx = next_ffi_index();
         ffi_blocks[ffi_idx].id = ffi_idx;
         ffi_blocks[ffi_idx].c_symbol_name[0] = '\0';
         ffi_blocks[ffi_idx].func_name[0] = '\0';
@@ -2895,6 +2903,7 @@ void struct_decl() {
     struct_defs[idx].field_count = 0;
     while (curr.type == TK_ID || curr.type == TK_FN) {
         if (curr.type == TK_ID) {
+            if (struct_defs[idx].field_count >= MAX_FIELDS) error("Struct '%s' has too many fields (the limit is %d)", m, MAX_FIELDS);
             strcpy(struct_defs[idx].fields[struct_defs[idx].field_count], curr.text);
             match(TK_ID);
             match(TK_COLON);
@@ -2909,6 +2918,7 @@ void struct_decl() {
             match(TK_ID);
             
             // Add method to struct
+            if (struct_defs[idx].method_count >= MAX_METHODS) error("Struct '%s' has too many methods (the limit is %d)", m, MAX_METHODS);
             strcpy(struct_defs[idx].methods[struct_defs[idx].method_count], method_name);
             struct_defs[idx].method_count++;
             

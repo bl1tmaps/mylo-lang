@@ -5,6 +5,14 @@
 #ifndef __cplusplus
 #include <stdbool.h>
 #endif
+#ifndef PW_EXPORT
+#if defined(_WIN32) || defined(__WIN32__) || defined(WIN32)
+#define PW_EXPORT __declspec(dllexport)
+#else
+#define PW_EXPORT
+#endif
+#endif
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -96,6 +104,8 @@ typedef enum {
         float mouse_x;          // Normalized 0.0 (left) to 1.0 (right)
         float mouse_y;          // Normalized 0.0 (top) to 1.0 (bottom)
 
+        float mouse_wheel;      // Notches turned this frame, above 0 when away from you
+
         bool mouse_down[3];     // [0] Left, [1] Right, [2] Middle
         bool mouse_pressed[3];  // True ONLY on the frame it was pressed
         bool mouse_released[3]; // True ONLY on the frame it was released
@@ -119,10 +129,39 @@ typedef enum {
     // Cleans up resources.
     void pw_destroy_window(PixelWindow* win);
 
+    // The display's scale, such as 2 for 200%, and the size of its screen. The scale is 1 where the
+    // system scales windows by itself, as macOS does. Returns false if there's no display.
+    bool pw_display(float* scale, int* screen_width, int* screen_height);
+
     // Get the current input state for the given window
     const PwInputState* pw_get_input(PixelWindow* win);
 
     static void pw__clear_single_frame_input(PixelWindow* win);
+
+    // What pixel_window.mylo calls, with windows as numbers. They're defined in pixel_window_impl.c.
+    PW_EXPORT float pw_get_mouse_x(PixelWindow* win);
+    PW_EXPORT float pw_get_mouse_y(PixelWindow* win);
+    PW_EXPORT bool pw_is_mouse_down(PixelWindow* win, int button);
+    PW_EXPORT bool pw_is_mouse_pressed(PixelWindow* win, int button);
+    PW_EXPORT bool pw_is_key_down(PixelWindow* win, int key);
+    PW_EXPORT bool pw_is_key_pressed(PixelWindow* win, int key);
+    PW_EXPORT int pw_create_window_id(int width, int height, const char* title, bool resizable);
+    PW_EXPORT bool pw_process_events_id(int handle);
+    PW_EXPORT void pw_update_window_id(int handle, const uint8_t* rgb_buffer);
+    PW_EXPORT void pw_update_window_from(int handle, intptr_t pixels);
+    PW_EXPORT int pw_fit_percent(int width, int height);
+    PW_EXPORT void pw_destroy_window_id(int handle);
+    PW_EXPORT float pw_get_mouse_x_id(int handle);
+    PW_EXPORT float pw_get_mouse_y_id(int handle);
+    PW_EXPORT float pw_get_mouse_wheel_id(int handle);
+    PW_EXPORT bool pw_is_mouse_down_id(int handle, int button);
+    PW_EXPORT bool pw_is_mouse_pressed_id(int handle, int button);
+    PW_EXPORT bool pw_is_key_down_id(int handle, int key);
+    PW_EXPORT bool pw_is_key_pressed_id(int handle, int key);
+    PW_EXPORT void pw_clear_buffer(uint8_t* buffer, intptr_t width, intptr_t height, intptr_t r, intptr_t g, intptr_t b);
+    PW_EXPORT bool pw_load_image_info(const char* filename, int32_t* out_info);
+    PW_EXPORT bool pw_load_image_pixels_rgba(const char* filename, uint8_t* out_buffer);
+    PW_EXPORT bool pw_load_image_pixels_rgb(const char* filename, uint8_t* out_buffer);
 
 #ifdef __cplusplus
 }
@@ -190,6 +229,8 @@ static int pw__map_win_key(WPARAM k) {
     case VK_RIGHT: return PW_KEY_RIGHT; case VK_UP: return PW_KEY_UP;
     case VK_DOWN: return PW_KEY_DOWN; case VK_BACK: return PW_KEY_BACKSPACE;
     case VK_TAB: return PW_KEY_TAB;
+    case VK_OEM_PLUS: case VK_ADD: return '=';
+    case VK_OEM_MINUS: case VK_SUBTRACT: return '-';
     }
     return 0;
 }
@@ -201,6 +242,20 @@ static LRESULT CALLBACK pw__window_proc(HWND hwnd, UINT uMsg, WPARAM wParam, LPA
     switch (uMsg) {
     case WM_CLOSE: case WM_DESTROY:
         win->is_running = false; PostQuitMessage(0); return 0;
+
+    case WM_PAINT: {
+        // The window was covered or has just opened, so show the last picture again.
+        PAINTSTRUCT ps;
+        HDC hdc = BeginPaint(hwnd, &ps);
+        StretchDIBits(hdc, 0, 0, win->width, win->height, 0, 0, win->width, win->height,
+            win->bgra_buffer, &win->bmi, DIB_RGB_COLORS, SRCCOPY);
+        EndPaint(hwnd, &ps);
+        return 0;
+    }
+
+    case WM_MOUSEWHEEL:
+        win->input.mouse_wheel += (float)GET_WHEEL_DELTA_WPARAM(wParam) / WHEEL_DELTA;
+        break;
 
     case WM_MOUSEMOVE:
         win->input.mouse_x = (float)(short)LOWORD(lParam) / win->width;
@@ -227,7 +282,7 @@ PixelWindow* pw_create_window(int width, int height, const char* title, bool res
     win->width = width;
     win->height = height;
     win->is_running = true;
-    win->bgra_buffer = (uint8_t*)malloc(width * height * 4);
+    win->bgra_buffer = (uint8_t*)calloc((size_t)width * height, 4);
 
     WNDCLASS wc = { 0 };
     wc.lpfnWndProc = pw__window_proc;
@@ -294,6 +349,17 @@ void pw_destroy_window(PixelWindow* win) {
     free(win);
 }
 
+bool pw_display(float* scale, int* screen_width, int* screen_height) {
+    HDC hdc = GetDC(NULL);
+    if (!hdc) return false;
+    // This is 96 unless the program has said it handles scaling.
+    *scale = GetDeviceCaps(hdc, LOGPIXELSX) / 96.0f;
+    *screen_width = GetSystemMetrics(SM_CXSCREEN);
+    *screen_height = GetSystemMetrics(SM_CYSCREEN);
+    ReleaseDC(NULL, hdc);
+    return true;
+}
+
 // ----------------------------------------------------------------------------
 // LINUX (X11)
 // ----------------------------------------------------------------------------
@@ -326,6 +392,8 @@ static int pw__map_x11_key(KeySym k) {
     case XK_Right: return PW_KEY_RIGHT; case XK_Up: return PW_KEY_UP;
     case XK_Down: return PW_KEY_DOWN; case XK_BackSpace: return PW_KEY_BACKSPACE;
     case XK_Tab: return PW_KEY_TAB;
+    case XK_equal: case XK_plus: case XK_KP_Add: return '=';
+    case XK_minus: case XK_KP_Subtract: return '-';
     }
     return 0;
 }
@@ -335,7 +403,7 @@ PixelWindow* pw_create_window(int width, int height, const char* title, bool res
     win->width = width;
     win->height = height;
     win->is_running = true;
-    win->bgra_buffer = (uint8_t*)malloc(width * height * 4);
+    win->bgra_buffer = (uint8_t*)calloc((size_t)width * height, 4);
 
     win->display = XOpenDisplay(NULL);
     int screen = DefaultScreen(win->display);
@@ -383,6 +451,11 @@ bool pw_process_events(PixelWindow* win) {
         if (event.type == ClientMessage) {
             if ((Atom)event.xclient.data.l[0] == win->wm_delete_window) win->is_running = false;
         }
+        else if (event.type == Expose) {
+            // The window was covered or has just opened, so show the last picture again.
+            if (event.xexpose.count == 0)
+                XPutImage(win->display, win->window, win->gc, win->ximage, 0, 0, 0, 0, win->width, win->height);
+        }
         else if (event.type == MotionNotify) {
             win->input.mouse_x = (float)event.xmotion.x / win->width;
             win->input.mouse_y = (float)event.xmotion.y / win->height;
@@ -392,6 +465,8 @@ bool pw_process_events(PixelWindow* win) {
             if (event.xbutton.button == 1) PW__UPDATE_MOUSE(win, 0, is_down);      // Left
             else if (event.xbutton.button == 3) PW__UPDATE_MOUSE(win, 1, is_down); // Right
             else if (event.xbutton.button == 2) PW__UPDATE_MOUSE(win, 2, is_down); // Middle
+            else if (event.xbutton.button == 4 && is_down) win->input.mouse_wheel += 1.0f;
+            else if (event.xbutton.button == 5 && is_down) win->input.mouse_wheel -= 1.0f;
         }
         else if (event.type == KeyPress || event.type == KeyRelease) {
             KeySym keysym = XLookupKeysym(&event.xkey, 0);
@@ -422,6 +497,20 @@ void pw_destroy_window(PixelWindow* win) {
     XCloseDisplay(win->display);
     free(win->bgra_buffer);
     free(win);
+}
+
+bool pw_display(float* scale, int* screen_width, int* screen_height) {
+    Display* display = XOpenDisplay(NULL);
+    if (!display) return false;
+    *scale = 1.0f;
+    // Desktops publish the text DPI, which follows the scale setting.
+    const char* resources = XResourceManagerString(display);
+    const char* dpi = resources ? strstr(resources, "Xft.dpi:") : NULL;
+    if (dpi && atof(dpi + 8) > 0) *scale = (float)(atof(dpi + 8) / 96.0);
+    *screen_width = DisplayWidth(display, DefaultScreen(display));
+    *screen_height = DisplayHeight(display, DefaultScreen(display));
+    XCloseDisplay(display);
+    return true;
 }
 
 // ----------------------------------------------------------------------------
@@ -599,6 +688,10 @@ bool pw_process_events(PixelWindow* win) {
             else if (type == NSEventTypeLeftMouseUp) { PW__UPDATE_MOUSE(win, 0, false); }
             else if (type == NSEventTypeRightMouseDown) { PW__UPDATE_MOUSE(win, 1, true); }
             else if (type == NSEventTypeRightMouseUp) { PW__UPDATE_MOUSE(win, 1, false); }
+            else if (type == NSEventTypeScrollWheel) {
+                // Trackpads report points, and wheels notches.
+                win->input.mouse_wheel += (float)([event hasPreciseScrollingDeltas] ? [event scrollingDeltaY] / 20.0 : [event scrollingDeltaY]);
+            }
             else if (type == NSEventTypeKeyDown && ![event isARepeat]) {
                 PW__UPDATE_KEY(win, pw__map_mac_key([event keyCode]), true);
 
@@ -669,6 +762,15 @@ void pw_update_window(PixelWindow* win, const uint8_t* rgb_buffer) {
         [commandBuffer commit] ;
     }
     }
+}
+
+bool pw_display(float* scale, int* screen_width, int* screen_height) {
+    NSScreen* screen = [NSScreen mainScreen];
+    if (!screen) return false;
+    *scale = 1.0f;   // Windows are measured in points, which the system scales.
+    *screen_width = (int)screen.frame.size.width;
+    *screen_height = (int)screen.frame.size.height;
+    return true;
 }
 
 void pw_destroy_window(PixelWindow* win) {
@@ -852,6 +954,13 @@ void pw_update_window(PixelWindow* win, const uint8_t* rgb_buffer) {
                     win->width, win->height, RECTFMT_RGBA);
 }
 
+bool pw_display(float* scale, int* screen_width, int* screen_height) {
+    *scale = 1.0f;
+    *screen_width = 640;
+    *screen_height = 480;
+    return true;
+}
+
 void pw_destroy_window(PixelWindow* win) {
     if (!win) return;
     if (win->amg_win) CloseWindow(win->amg_win);
@@ -868,6 +977,7 @@ static void pw__clear_single_frame_input(PixelWindow* win) {
     memset(win->input.mouse_released, 0, sizeof(win->input.mouse_released));
     memset(win->input.keys_pressed, 0, sizeof(win->input.keys_pressed));
     memset(win->input.keys_released, 0, sizeof(win->input.keys_released));
+    win->input.mouse_wheel = 0.0f;
 }
 
 const PwInputState* pw_get_input(PixelWindow* win) {

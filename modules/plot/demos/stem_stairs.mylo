@@ -1,0 +1,16 @@
+import native "../plot.mylo"
+
+// Stems for separate samples, and stairs for values that hold until the next.
+n: f64[] = Plot::linspace(0, 20, 21)
+y: f64[] = Plot::sin(n * 0.6) * Plot::exp(n * -0.08)
+
+f: Plot::Figure = Plot::figure(800, 650)
+f.subplot(2, 1, 1)
+f.stem(n, y, "")
+f.title("Stem")
+f.subplot(2, 1, 2)
+f.stairs(n, y, "-")
+f.plot(n, y, "o")
+f.title("Stairs")
+f.xlabel("Sample")
+f.show()

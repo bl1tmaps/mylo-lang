@@ -1,0 +1,18 @@
+import native "../plot.mylo"
+
+// Lines, markers, a legend and the styles they can have.
+x: f64[] = Plot::linspace(0, 10, 300)
+
+f: Plot::Figure = Plot::figure(800, 600)
+f.plot(x, Plot::sin(x), "-")
+f.label("sin(x)")
+f.plot(x, Plot::cos(x) * Plot::exp(x * -0.2), "--")
+f.label("damped cosine")
+f.plot([1, 2, 3, 4, 5, 6, 7, 8, 9], [0.5, 0.2, 0.9, -0.4, 0.1, 0.3, 0.7, -0.8, 0], "k:o")
+f.label("samples")
+f.hline(0, "")
+f.title("Lines")
+f.xlabel("Time (s)")
+f.ylabel("Amplitude")
+f.grid(true)
+f.show()

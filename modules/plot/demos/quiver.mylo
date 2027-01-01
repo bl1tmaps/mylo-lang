@@ -1,0 +1,18 @@
+import native "../plot.mylo"
+
+// Arrows for a field: here, water circling a drain.
+x: f64[] = []
+y: f64[] = []
+for (j in 0...14) {
+    for (i in 0...14) {
+        x = x + [(i - 7) * 0.5]
+        y = y + [(j - 7) * 0.5]
+    }
+}
+r: f64[] = Plot::sqrt(Plot::add(x * x, y * y)) + 0.5
+
+f: Plot::Figure = Plot::figure(640, 600)
+f.quiver(x, y, (y * -1 - x * 0.4) / r, (x - y * 0.4) / r, "")
+f.axis_equal()
+f.title("Around the drain")
+f.show()

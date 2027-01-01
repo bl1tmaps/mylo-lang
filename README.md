@@ -119,6 +119,24 @@ debugger. It's built along with the modules (`-DMODULES=ON`).
 Files that don't exist yet are created when saved, and files dropped onto the window open in new tabs.
 The text size and interface scale are in the **View** menu.
 
+## Plotting
+
+Mylo draws 2D and 3D plots, images and volumes, much like MATLAB. The library is built along with the
+modules (`-DMODULES=ON`).
+
+```javascript
+import native "plot.mylo"
+
+x: f64[] = Plot::linspace(0, 10, 200)
+f: Plot::Figure = Plot::figure(800, 600)
+f.plot(x, Plot::sin(x), "b-")
+f.show()
+```
+
+![Plots](docs/plot.png)
+
+See [docs/plot.md](docs/plot.md), and the demos in `modules/plot/demos`.
+
 ## VM settings (mylovm.conf)
 
 Limits such as the stack size and the number of strings can be raised per project, much like the

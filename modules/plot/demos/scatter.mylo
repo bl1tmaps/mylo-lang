@@ -1,0 +1,32 @@
+import native "../plot.mylo"
+
+// Scatter plots: plain, and with a size and colour for each point.
+seed(4)
+f: Plot::Figure = Plot::figure(1000, 480)
+
+f.subplot(1, 2, 1)
+f.scatter(Plot::randn(300), Plot::randn(300), "o")
+f.alpha(0.6)
+f.label("first")
+f.scatter(Plot::randn(200) * 0.5 + 2, Plot::randn(200) * 0.5 + 2, "^")
+f.alpha(0.6)
+f.label("second")
+f.title("Two groups")
+f.grid(true)
+
+n: i32 = 150
+sizes: f64[] = list(n)
+i: i32 = 0
+for (i < n) {
+    sizes[i] = 4 + rand() * 26
+    i = i + 1
+}
+x: f64[] = Plot::randn(n)
+y: f64[] = Plot::randn(n)
+f.subplot(1, 2, 2)
+f.bubble(x, y, sizes, x * y)
+f.alpha(0.75)
+f.colormap("plasma")
+f.colorbar("x times y")
+f.title("Size and colour")
+f.show()

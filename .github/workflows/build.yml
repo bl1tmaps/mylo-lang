@@ -148,6 +148,13 @@ jobs:
           ASAN_OPTIONS: detect_leaks=0
         run: ctest --test-dir build-asan --output-on-failure
 
+      - name: Plotting tests
+        # These free everything, so leaks count here.
+        run: |
+          gcc -std=c11 -g -O1 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=undefined \
+            -Imodules/plot modules/plot/tests/test_plot.c modules/plot/mplot.c modules/plot/plot_*.c -lm -o plot_tests
+          ./plot_tests
+
   # Runs after every build passes, so a release gets every zip or none.
   publish:
     name: Attach zips to release

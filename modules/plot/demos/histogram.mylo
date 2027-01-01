@@ -1,0 +1,21 @@
+import native "../plot.mylo"
+
+// Histograms. Bins are chosen to line up with the axis ticks.
+seed(1)
+values: f64[] = Plot::randn(5000) * 15 + 100
+
+f: Plot::Figure = Plot::figure(1000, 450)
+f.subplot(1, 2, 1)
+f.hist(values, [])
+f.title("Automatic bins")
+f.xlabel("Score")
+f.ylabel("Count")
+
+f.subplot(1, 2, 2)
+f.hist(values, [60])
+f.color("orange")
+f.label("60 bins")
+f.vline(100, "k--")
+f.title("60 bins")
+f.xlabel("Score")
+f.show()

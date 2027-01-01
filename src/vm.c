@@ -1067,6 +1067,9 @@ static void broadcast_math(VM* vm, int op, double obj_val, double scalar_val, in
     int len = (int)base[1];
 
     double newPtr = heap_alloc(vm, len + HEAP_HEADER_ARRAY);
+    // The allocation can move the arena, so look everything up again.
+    base = vm_resolve_ptr(vm, obj_val);
+    types = vm_resolve_type(vm, obj_val);
     double* newBase = vm_resolve_ptr(vm, newPtr);
     int* newTypes = vm_resolve_type(vm, newPtr);
 
@@ -1130,6 +1133,12 @@ static void broadcast_math(VM* vm, int op, double obj_val, double scalar_val, in
                  int l2 = (int)o2[1];
                  double new_bytes = heap_alloc(vm, ((l1 + l2) + 7) / 8 + 2);
                  double* nb = vm_resolve_ptr(vm, new_bytes);
+                 o1 = vm_resolve_ptr_safe(vm, obj_is_lhs ? el : scalar_val);
+                 o2 = vm_resolve_ptr_safe(vm, obj_is_lhs ? scalar_val : el);
+                 base = vm_resolve_ptr(vm, obj_val);
+                 types = vm_resolve_type(vm, obj_val);
+                 newBase = vm_resolve_ptr(vm, newPtr);
+                 newTypes = vm_resolve_type(vm, newPtr);
                  nb[0] = TYPE_BYTES;
                  nb[1] = (double)(l1 + l2);
                  unsigned char* dst = (unsigned char*)&nb[2];
@@ -1148,6 +1157,13 @@ static void broadcast_math(VM* vm, int op, double obj_val, double scalar_val, in
         }
     }
     vm_push(vm, newPtr, T_OBJ);
+}
+
+// True for arrays whose elements get_array_elem_value() can read. Bytes are left out, as adding
+// them to a list appends or broadcasts them whole.
+static bool is_element_array(int type) {
+    return type == TYPE_ARRAY || type == TYPE_BOOL_ARRAY || (type <= TYPE_I16 && type >= TYPE_F32) ||
+           (type <= TYPE_U8 && type >= TYPE_F64);
 }
 
 static void exec_math_op(VM* vm, int op) {
@@ -1200,12 +1216,15 @@ static void exec_math_op(VM* vm, int op) {
             int lenA = (int)pa[HEAP_OFFSET_LEN];
             int lenB = (int)pb[HEAP_OFFSET_LEN];
 
-            // 1. Generic Arrays
-            if (typeA == TYPE_ARRAY && typeB == TYPE_ARRAY) {
+            // 1. Generic arrays, or any mix of array types, such as an f64[] and a literal
+            bool mixed = typeA != typeB && is_element_array(typeA) && is_element_array(typeB);
+            if ((typeA == TYPE_ARRAY && typeB == TYPE_ARRAY) || mixed) {
+                double ptr = heap_alloc(vm, lenA + lenB + HEAP_HEADER_ARRAY);
+                // The allocation can move the arena, so look these up after it.
+                pa = vm_resolve_ptr(vm, a);
+                pb = vm_resolve_ptr(vm, b);
                 int* typesA = vm_resolve_type(vm, a);
                 int* typesB = vm_resolve_type(vm, b);
-
-                double ptr = heap_alloc(vm, lenA + lenB + HEAP_HEADER_ARRAY);
                 double* base = vm_resolve_ptr(vm, ptr);
                 int* types = vm_resolve_type(vm, ptr);
 
@@ -1213,12 +1232,10 @@ static void exec_math_op(VM* vm, int op) {
                 base[HEAP_OFFSET_LEN] = (double)(lenA + lenB);
 
                 for(int i=0; i<lenA; i++) {
-                    base[HEAP_HEADER_ARRAY + i] = pa[HEAP_HEADER_ARRAY + i];
-                    types[HEAP_HEADER_ARRAY + i] = typesA[HEAP_HEADER_ARRAY + i];
+                    base[HEAP_HEADER_ARRAY + i] = get_array_elem_value(pa, typesA, typeA, i, &types[HEAP_HEADER_ARRAY + i]);
                 }
                 for(int i=0; i<lenB; i++) {
-                    base[HEAP_HEADER_ARRAY + lenA + i] = pb[HEAP_HEADER_ARRAY + i];
-                    types[HEAP_HEADER_ARRAY + lenA + i] = typesB[HEAP_HEADER_ARRAY + i];
+                    base[HEAP_HEADER_ARRAY + lenA + i] = get_array_elem_value(pb, typesB, typeB, i, &types[HEAP_HEADER_ARRAY + lenA + i]);
                 }
                 vm->stack[vm->sp] = ptr; // overwrite 'a'
                 vm->stack_types[vm->sp] = T_OBJ;
@@ -1229,6 +1246,8 @@ static void exec_math_op(VM* vm, int op) {
                  // TYPE_BYTES layout: [TYPE, LEN, byte0, byte1...] (Offsets: 0, 1, 2...)
                  double ptr = heap_alloc(vm, ((lenA + lenB) + 7) / 8 + 2);
                  double* base = vm_resolve_ptr(vm, ptr);
+                 pa = vm_resolve_ptr(vm, a);
+                 pb = vm_resolve_ptr(vm, b);
                  base[0] = TYPE_BYTES;
                  base[1] = (double)(lenA + lenB);
 
@@ -1254,6 +1273,8 @@ static void exec_math_op(VM* vm, int op) {
 
                 double ptr = heap_alloc(vm, doubles_needed);
                 double* base = vm_resolve_ptr(vm, ptr);
+                pa = vm_resolve_ptr(vm, a);
+                pb = vm_resolve_ptr(vm, b);
 
                 base[0] = (double)typeA;
                 base[1] = (double)total_len;
@@ -1275,6 +1296,39 @@ static void exec_math_op(VM* vm, int op) {
         }
     }
     // ---------------------------------------
+
+    // Two arrays of numbers combine element by element. Only + is different, as it joins them.
+    if (ta == T_OBJ && tb == T_OBJ && op != OP_ADD) {
+        double* pa = vm_resolve_ptr_safe(vm, a);
+        double* pb = vm_resolve_ptr_safe(vm, b);
+        if (pa && pb && is_element_array((int)pa[HEAP_OFFSET_TYPE]) && is_element_array((int)pb[HEAP_OFFSET_TYPE])) {
+            int typeA = (int)pa[HEAP_OFFSET_TYPE], typeB = (int)pb[HEAP_OFFSET_TYPE];
+            int len = (int)pa[HEAP_OFFSET_LEN];
+            if (len != (int)pb[HEAP_OFFSET_LEN]) {
+                mylo_runtime_error(vm, "Arrays must be the same length for math, not %d and %d", len, (int)pb[HEAP_OFFSET_LEN]);
+            }
+            double ptr = heap_alloc(vm, len + HEAP_HEADER_ARRAY);
+            pa = vm_resolve_ptr(vm, a);
+            pb = vm_resolve_ptr(vm, b);
+            int* typesA = vm_resolve_type(vm, a);
+            int* typesB = vm_resolve_type(vm, b);
+            double* base = vm_resolve_ptr(vm, ptr);
+            int* types = vm_resolve_type(vm, ptr);
+            base[HEAP_OFFSET_TYPE] = TYPE_ARRAY;
+            base[HEAP_OFFSET_LEN] = (double)len;
+            for (int i = 0; i < len; i++) {
+                int t1, t2;
+                double x = get_array_elem_value(pa, typesA, typeA, i, &t1);
+                double y = get_array_elem_value(pb, typesB, typeB, i, &t2);
+                if (t1 != T_NUM || t2 != T_NUM) mylo_runtime_error(vm, "Only arrays of numbers can be used in math together");
+                base[HEAP_HEADER_ARRAY + i] = op == OP_SUB ? x - y : op == OP_MUL ? x * y : op == OP_DIV ? x / y : fmod(x, y);
+                types[HEAP_HEADER_ARRAY + i] = T_NUM;
+            }
+            vm->stack[vm->sp] = ptr;
+            vm->stack_types[vm->sp] = T_OBJ;
+            return;
+        }
+    }
 
     if (ta == T_OBJ || tb == T_OBJ) {
         double arrVal = (ta == T_OBJ) ? a : b;

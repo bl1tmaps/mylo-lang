@@ -1,0 +1,427 @@
+// Mylo's plotting library: 2D and 3D plots, images and volumes, in the style of MATLAB.
+//
+//     import native "plot.mylo"
+//
+//     x: f64[] = Plot::linspace(0, 10, 200)
+//     f: Plot::Figure = Plot::figure(800, 600)
+//     f.plot(x, Plot::sin(x), "b-")
+//     f.title("A sine wave")
+//     f.show()
+//
+// Every argument is needed; "" and [] mean "use the default". See docs/plot.md.
+
+import C "mplot.h"
+import native "../pixel_window/pixel_window.mylo"
+
+mod Plot {
+
+    cfn mplot_new(width: i32, height: i32) -> i32
+    cfn mplot_close(fig: i32) -> i32
+    cfn mplot_add(fig: i32, kind: str, a: f64[], b: f64[], c: f64[], d: f64[], format: str) -> i32
+    cfn mplot_set(fig: i32, property: str, values: f64[]) -> i32
+    cfn mplot_set_text(fig: i32, property: str, text: str) -> i32
+    cfn mplot_get(fig: i32, property: str, out: f64[]) -> i32
+    cfn mplot_get_text(fig: i32, property: str, index: i32) -> str
+    cfn mplot_render(fig: i32, rgb: u8[], width: i32, height: i32) -> i32
+    cfn mplot_draw(fig: i32, width: i32, height: i32) -> i64
+    cfn mplot_next(fig: i32) -> i32
+    cfn mplot_save(fig: i32, path: str) -> i32
+    cfn mplot_interact(fig: i32, state: f64[]) -> i32
+    cfn mplot_headless(fig: i32) -> i32
+    cfn mplot_error() -> str
+    cfn mplot_math(name: str, values: f64[], out: f64[]) -> i32
+    cfn mplot_api() -> i64
+
+    // -- Helpers for the methods below --
+
+    fn set_names(id: i32, clear_with: str, add_with: str, names: str[]) {
+        mplot_set(id, clear_with, [])
+        for (name: str in names) { mplot_set_text(id, add_with, name) }
+    }
+
+    fn reset_axis(id: i32, axis: str) {
+        mplot_set(id, axis + "lim", [])
+        mplot_set(id, axis + "ticks", [])
+        mplot_set(id, axis + "step", [0])
+        mplot_set(id, axis + "count", [0])
+        mplot_set(id, axis + "ticklabels", [])
+        mplot_set_text(id, axis + "format", "")
+    }
+
+    fn get_values(id: i32, property: str) -> f64[] {
+        none: f64[] = []
+        n: i32 = mplot_get(id, property, none)
+        if (n == 0) { ret none }
+        out: f64[] = list(n)
+        mplot_get(id, property, out)
+        ret out
+    }
+
+    // Bars can be placed by number or by name.
+    fn add_bars(id: i32, kind: str, axis: str, x, heights: f64[], series: i32) {
+        if (len(x) > 0) {
+            if (type(x[0]) == "string") {
+                mplot_add(id, kind, [], heights, [series], [], "")
+                set_names(id, axis + "ticklabels", axis + "ticklabel", x)
+                ret
+            }
+        }
+        mplot_add(id, kind, x, heights, [series], [], "")
+    }
+
+    // Handles one window's input. Returns false once it's closed.
+    fn update(id: i32, win: i32, w: i32, h: i32, state: f64[]) -> bool {
+        if (PW::process_events(win) == false) { ret false }
+        if (PW::is_key_pressed(win, PW::KEY_ESCAPE)) { ret false }
+        state[0] = PW::get_mouse_x(win)
+        state[1] = PW::get_mouse_y(win)
+        state[2] = PW::is_mouse_down(win, 0)
+        state[3] = PW::is_mouse_down(win, 1)
+        state[4] = PW::get_mouse_wheel(win)
+        state[5] = 0
+        if (PW::is_key_pressed(win, PW::KEY_R)) { state[5] = 1 }
+        if (PW::is_key_pressed(win, 71)) { state[5] = 2 }
+        if (PW::is_key_pressed(win, 61)) { state[5] = 3 }
+        if (PW::is_key_pressed(win, 45)) { state[5] = 4 }
+        if (PW::is_key_pressed(win, PW::KEY_LEFT)) { state[5] = 5 }
+        if (PW::is_key_pressed(win, PW::KEY_RIGHT)) { state[5] = 6 }
+        if (PW::is_key_pressed(win, PW::KEY_UP)) { state[5] = 7 }
+        if (PW::is_key_pressed(win, PW::KEY_DOWN)) { state[5] = 8 }
+        if (PW::is_key_pressed(win, PW::KEY_S)) {
+            path: str = f"figure{id}.png"
+            if (mplot_save(id, path) == 1) { print(f"Saved {path}") }
+        }
+        if (mplot_interact(id, state) == 1) { PW::pw_update_window_from(win, mplot_draw(id, w, h)) }
+        ret true
+    }
+
+    fn show_figures(ids: i32[]) {
+        wins: i32[] = []
+        widths: i32[] = []
+        heights: i32[] = []
+        for (id: i32 in ids) {
+            win: i32 = 0
+            w: i32 = 0
+            h: i32 = 0
+            if (mplot_headless(id) == 0) {
+                size: f64[] = get_values(id, "size")
+                if (len(size) == 2) {
+                    // Figures grow with the display's scale, as far as the screen allows.
+                    percent: i32 = PW::pw_fit_percent(size[0], size[1])
+                    w = floor(size[0] * percent / 100)
+                    h = floor(size[1] * percent / 100)
+                    title: str = mplot_get_text(id, "name", 0)
+                    if (title == "") { title = f"Figure {id}" }
+                    win = PW::create_window(w, h, title, false)
+                    if (win == 0) { print("[Plot] can't open a window; save() still works") }
+                }
+            }
+            if (win != 0) { PW::pw_update_window_from(win, mplot_draw(id, w, h)) }
+            wins = wins + [win]
+            widths = widths + [w]
+            heights = heights + [h]
+        }
+
+        // Reused every time, so waiting doesn't use up memory. See plot_view.c for what it holds.
+        state: f64[] = [0, 0, 0, 0, 0, 0]
+        open: i32 = 1
+        for (open > 0) {
+            open = 0
+            i: i32 = 0
+            for (i < len(ids)) {
+                if (wins[i] != 0) {
+                    if (update(ids[i], wins[i], widths[i], heights[i], state)) {
+                        open = open + 1
+                    } else {
+                        PW::destroy_window(wins[i])
+                        wins[i] = 0
+                    }
+                }
+                i = i + 1
+            }
+            sleep(8)
+        }
+    }
+
+    struct Figure {
+        id: i32
+
+        // -- Lines and points --
+        fn plot(self, x: f64[], y: f64[], style: str) { mplot_add(self.id, "plot", x, y, [], [], style) }
+        fn scatter(self, x: f64[], y: f64[], style: str) { mplot_add(self.id, "scatter", x, y, [], [], style) }
+        // A size for each point, and a value for each to colour it by. Either can be [].
+        fn bubble(self, x: f64[], y: f64[], sizes: f64[], values: f64[]) { mplot_add(self.id, "scatter", x, y, sizes, values, "") }
+        fn stem(self, x: f64[], y: f64[], style: str) { mplot_add(self.id, "stem", x, y, [], [], style) }
+        fn stairs(self, x: f64[], y: f64[], style: str) { mplot_add(self.id, "stairs", x, y, [], [], style) }
+        fn errorbar(self, x: f64[], y: f64[], error: f64[], style: str) { mplot_add(self.id, "errorbar", x, y, error, [], style) }
+        fn errorbar_range(self, x: f64[], y: f64[], below: f64[], above: f64[], style: str) { mplot_add(self.id, "errorbar", x, y, below, above, style) }
+        fn area(self, x: f64[], y: f64[], color: str) { mplot_add(self.id, "area", x, y, [], [], color) }
+        fn fill_between(self, x: f64[], low: f64[], high: f64[], color: str) { mplot_add(self.id, "area", x, high, low, [], color) }
+        fn polygon(self, x: f64[], y: f64[], color: str) { mplot_add(self.id, "fill", x, y, [], [], color) }
+        fn hline(self, y: f64, style: str) { mplot_add(self.id, "hline", [y], [], [], [], style) }
+        fn vline(self, x: f64, style: str) { mplot_add(self.id, "vline", [x], [], [], [], style) }
+        fn text(self, x: f64, y: f64, text: str) { mplot_add(self.id, "text", [x, y], [], [], [], text) }
+        fn quiver(self, x: f64[], y: f64[], u: f64[], v: f64[], color: str) { mplot_add(self.id, "quiver", x, y, u, v, color) }
+
+        // -- Bars and distributions. x is numbers, names, or [] for 1, 2, 3... --
+        fn bar(self, x, heights: f64[]) { add_bars(self.id, "bar", "x", x, heights, 1) }
+        fn barh(self, y, lengths: f64[]) { add_bars(self.id, "barh", "y", y, lengths, 1) }
+        // Several series, as a row of heights for each place.
+        fn bar_grouped(self, x, heights: f64[], series: i32) { add_bars(self.id, "bar", "x", x, heights, series) }
+        fn bar_stacked(self, x, heights: f64[], series: i32) { add_bars(self.id, "stacked", "x", x, heights, series) }
+        fn barh_grouped(self, y, lengths: f64[], series: i32) { add_bars(self.id, "barh", "y", y, lengths, series) }
+        fn barh_stacked(self, y, lengths: f64[], series: i32) { add_bars(self.id, "stackedh", "y", y, lengths, series) }
+        // bins is [] to choose, [n] for that many, or the edges between them.
+        fn hist(self, values: f64[], bins: f64[]) { mplot_add(self.id, "hist", values, [], bins, [], "") }
+        fn boxplot(self, values: f64[], name: str) { mplot_add(self.id, "boxplot", values, [], [], [], name) }
+        // One box for each different number in groups.
+        fn boxplot_groups(self, values: f64[], groups: f64[]) { mplot_add(self.id, "boxplot", values, groups, [], [], "") }
+        fn pie(self, values: f64[], names: str[]) {
+            if (mplot_add(self.id, "pie", values, [], [], [], "") == 1) { set_names(self.id, "item.names", "item.name", names) }
+        }
+
+        // -- Images and fields. Matrices are flat, a row at a time. --
+        fn imshow(self, rgb: u8[], rows: i32, cols: i32) { mplot_add(self.id, "imshow", rgb, [rows, cols], [], [], "") }
+        fn imagesc(self, z: f64[], rows: i32, cols: i32) { mplot_add(self.id, "imagesc", z, [rows, cols], [], [], "") }
+        // x and y are the positions of the first and last columns and rows.
+        fn imagesc_at(self, z: f64[], rows: i32, cols: i32, x: f64[], y: f64[]) { mplot_add(self.id, "imagesc", z, [rows, cols], x, y, "") }
+        // levels is [] to choose, [n] for about that many, or the levels.
+        fn contour(self, x: f64[], y: f64[], z: f64[], levels: f64[]) { mplot_add(self.id, "contour", x, y, z, levels, "") }
+        fn contourf(self, x: f64[], y: f64[], z: f64[], levels: f64[]) { mplot_add(self.id, "contourf", x, y, z, levels, "") }
+
+        // -- 3D --
+        fn plot3(self, x: f64[], y: f64[], z: f64[], style: str) { mplot_add(self.id, "plot3", x, y, z, [], style) }
+        fn scatter3(self, x: f64[], y: f64[], z: f64[], style: str) { mplot_add(self.id, "scatter3", x, y, z, [], style) }
+        fn bubble3(self, x: f64[], y: f64[], z: f64[], values: f64[]) { mplot_add(self.id, "scatter3", x, y, z, values, "") }
+        fn surf(self, x: f64[], y: f64[], z: f64[]) { mplot_add(self.id, "surf", x, y, z, [], "") }
+        fn surf_colored(self, x: f64[], y: f64[], z: f64[], values: f64[]) { mplot_add(self.id, "surf", x, y, z, values, "") }
+        fn mesh(self, x: f64[], y: f64[], z: f64[]) { mplot_add(self.id, "mesh", x, y, z, [], "") }
+        // An x, y and z for every point, for shapes that fold back on themselves, such as a sphere.
+        fn surface(self, x: f64[], y: f64[], z: f64[], rows: i32, cols: i32) { mplot_add(self.id, "surface", x, y, z, [rows, cols], "") }
+        fn contour3(self, x: f64[], y: f64[], z: f64[], levels: f64[]) { mplot_add(self.id, "contour3", x, y, z, levels, "") }
+        fn bar3(self, z: f64[], rows: i32, cols: i32) { mplot_add(self.id, "bar3", z, [rows, cols], [], [], "") }
+        fn text3(self, x: f64, y: f64, z: f64, text: str) { mplot_add(self.id, "text3", [x, y, z], [], [], [], text) }
+
+        // -- Volumes. Values go along x, then y, then z, and size is [nx, ny, nz]. --
+        fn volshow(self, values: f64[], size: i32[]) { mplot_add(self.id, "volshow", values, size, [], [], "") }
+        fn isosurface(self, values: f64[], size: i32[], level: f64, color: str) { mplot_add(self.id, "isosurface", values, size, [level], [], color) }
+        // Planes at these positions, each from 1 to the volume's size that way.
+        fn slice(self, values: f64[], size: i32[], x: f64[], y: f64[], z: f64[]) {
+            if (len(x) > 0) { mplot_add(self.id, "slicex", values, size, x, [], "") }
+            if (len(y) > 0) { mplot_add(self.id, "slicey", values, size, y, [], "") }
+            if (len(z) > 0) { mplot_add(self.id, "slicez", values, size, z, [], "") }
+        }
+
+        // -- Styling the last thing plotted --
+        fn style(self, style: str) { mplot_set_text(self.id, "item.style", style) }
+        fn color(self, color: str) { mplot_set_text(self.id, "item.color", color) }
+        fn rgb(self, r: i32, g: i32, b: i32) { mplot_set(self.id, "item.color", [r, g, b]) }
+        fn edge_color(self, color: str) { mplot_set_text(self.id, "item.edge", color) }
+        fn line_width(self, width: f64) { mplot_set(self.id, "item.width", [width]) }
+        fn marker_size(self, size: f64) { mplot_set(self.id, "item.markersize", [size]) }
+        fn hollow(self, on: bool) { mplot_set(self.id, "item.hollow", [on]) }
+        fn alpha(self, alpha: f64) { mplot_set(self.id, "item.alpha", [alpha]) }
+        fn label(self, name: str) { mplot_set_text(self.id, "item.label", name) }
+        fn bar_width(self, width: f64) { mplot_set(self.id, "item.barwidth", [width]) }
+        fn arrow_scale(self, scale: f64) { mplot_set(self.id, "item.arrowscale", [scale]) }
+        fn shading(self, shading: str) { mplot_set_text(self.id, "item.shading", shading) }
+        fn lighting(self, on: bool) { mplot_set(self.id, "item.lit", [on]) }
+        fn opacity(self, opacity: f64) { mplot_set(self.id, "item.opacity", [opacity]) }
+        fn threshold(self, fraction: f64) { mplot_set(self.id, "item.threshold", [fraction]) }
+        fn brightest(self, on: bool) { mplot_set(self.id, "item.mip", [on]) }
+
+        // The x axis
+        fn xlabel(self, text: str) { mplot_set_text(self.id, "xlabel", text) }
+        fn xlim(self, lo: f64, hi: f64) { mplot_set(self.id, "xlim", [lo, hi]) }
+        fn xstep(self, step: f64) { mplot_set(self.id, "xstep", [step]) }
+        fn xticks(self, at: f64[]) { mplot_set(self.id, "xticks", at) }
+        fn xticklabels(self, names: str[]) { set_names(self.id, "xticklabels", "xticklabel", names) }
+        fn xtick_count(self, steps: i32) { mplot_set(self.id, "xcount", [steps]) }
+        fn xformat(self, format: str) { mplot_set_text(self.id, "xformat", format) }
+        fn xminor(self, per_step: i32) { mplot_set(self.id, "xminor", [per_step]) }
+        fn xlog(self, on: bool) { mplot_set(self.id, "xlog", [on]) }
+        fn xreverse(self, on: bool) { mplot_set(self.id, "xreverse", [on]) }
+        fn xauto(self) { reset_axis(self.id, "x") }
+
+        // The y axis
+        fn ylabel(self, text: str) { mplot_set_text(self.id, "ylabel", text) }
+        fn ylim(self, lo: f64, hi: f64) { mplot_set(self.id, "ylim", [lo, hi]) }
+        fn ystep(self, step: f64) { mplot_set(self.id, "ystep", [step]) }
+        fn yticks(self, at: f64[]) { mplot_set(self.id, "yticks", at) }
+        fn yticklabels(self, names: str[]) { set_names(self.id, "yticklabels", "yticklabel", names) }
+        fn ytick_count(self, steps: i32) { mplot_set(self.id, "ycount", [steps]) }
+        fn yformat(self, format: str) { mplot_set_text(self.id, "yformat", format) }
+        fn yminor(self, per_step: i32) { mplot_set(self.id, "yminor", [per_step]) }
+        fn ylog(self, on: bool) { mplot_set(self.id, "ylog", [on]) }
+        fn yreverse(self, on: bool) { mplot_set(self.id, "yreverse", [on]) }
+        fn yauto(self) { reset_axis(self.id, "y") }
+
+        // The z axis
+        fn zlabel(self, text: str) { mplot_set_text(self.id, "zlabel", text) }
+        fn zlim(self, lo: f64, hi: f64) { mplot_set(self.id, "zlim", [lo, hi]) }
+        fn zstep(self, step: f64) { mplot_set(self.id, "zstep", [step]) }
+        fn zticks(self, at: f64[]) { mplot_set(self.id, "zticks", at) }
+        fn zticklabels(self, names: str[]) { set_names(self.id, "zticklabels", "zticklabel", names) }
+        fn ztick_count(self, steps: i32) { mplot_set(self.id, "zcount", [steps]) }
+        fn zformat(self, format: str) { mplot_set_text(self.id, "zformat", format) }
+        fn zminor(self, per_step: i32) { mplot_set(self.id, "zminor", [per_step]) }
+        fn zlog(self, on: bool) { mplot_set(self.id, "zlog", [on]) }
+        fn zreverse(self, on: bool) { mplot_set(self.id, "zreverse", [on]) }
+        fn zauto(self) { reset_axis(self.id, "z") }
+
+        // -- Axes --
+        fn title(self, text: str) { mplot_set_text(self.id, "title", text) }
+        fn grid(self, on: bool) { mplot_set(self.id, "grid", [on]) }
+        fn minor_grid(self, on: bool) { mplot_set(self.id, "minorgrid", [on]) }
+        fn axis_equal(self) { mplot_set(self.id, "equal", [1]) }
+        fn axis_off(self) { mplot_set(self.id, "off", [1]) }
+        // Where automatic limits end: at the "ticks" either side of the data, "tight" to it, or "padded".
+        fn limits(self, mode: str) {
+            n: i32 = where(["ticks", "tight", "padded"], mode)
+            if (n < 0) { print(f"[Plot] limits: '{mode}' isn't ticks, tight or padded") ret }
+            for (axis: str in ["x", "y", "z"]) { mplot_set(self.id, axis + "mode", [n]) }
+        }
+        fn legend(self, names: str[]) { set_names(self.id, "names", "nextname", names) }
+        fn legend_at(self, place: str) { mplot_set_text(self.id, "legend", place) }
+        fn colorbar(self, label: str) { mplot_set_text(self.id, "colorbar", label) }
+        fn colormap(self, name: str) { mplot_set_text(self.id, "colormap", name) }
+        fn clim(self, lo: f64, hi: f64) { mplot_set(self.id, "clim", [lo, hi]) }
+        fn view(self, azimuth: f64, elevation: f64) { mplot_set(self.id, "view", [azimuth, elevation]) }
+        fn zoom(self, factor: f64) { mplot_set(self.id, "zoom", [factor]) }
+
+        // -- The figure --
+        fn subplot(self, rows: i32, cols: i32, position: i32) { mplot_set(self.id, "subplot", [rows, cols, position]) }
+        fn subplot_span(self, rows: i32, cols: i32, first: i32, last: i32) { mplot_set(self.id, "subplot", [rows, cols, first, last]) }
+        fn suptitle(self, text: str) { mplot_set_text(self.id, "suptitle", text) }
+        fn name(self, name: str) { mplot_set_text(self.id, "name", name) }
+        fn dark(self, on: bool) { mplot_set(self.id, "dark", [on]) }
+        fn font_size(self, size: f64) { mplot_set(self.id, "font", [size]) }
+        fn quality(self, samples: i32) { mplot_set(self.id, "quality", [samples]) }
+        fn clf(self) { mplot_set(self.id, "clear", []) }
+        fn close(self) { mplot_close(self.id) }
+
+        // -- Reading it back. axis is "x", "y" or "z". --
+        fn get_limits(self, axis: str) -> f64[] { ret get_values(self.id, axis + "lim") }
+        fn get_ticks(self, axis: str) -> f64[] { ret get_values(self.id, axis + "ticks") }
+        fn get_step(self, axis: str) -> f64 {
+            step: f64[] = get_values(self.id, axis + "step")
+            ret step[0]
+        }
+        fn get_tick_labels(self, axis: str) -> str[] {
+            out: str[] = []
+            n: i32 = len(get_values(self.id, axis + "ticks"))
+            i: i32 = 0
+            for (i < n) {
+                out = out + [mplot_get_text(self.id, axis + "ticklabel", i)]
+                i = i + 1
+            }
+            ret out
+        }
+
+        // -- Output --
+        // A PNG at twice the figure's size. Returns false if it couldn't be written.
+        fn save(self, path: str) -> bool { ret mplot_save(self.id, path) == 1 }
+        // Draws into an array of width * height * 3 bytes of red, green and blue.
+        fn render(self, rgb: u8[], width: i32, height: i32) -> bool { ret mplot_render(self.id, rgb, width, height) == 1 }
+        // Opens a window and waits for it to close.
+        fn show(self) { show_figures([self.id]) }
+    }
+
+    // A figure this many pixels across and down, at 100% scale.
+    fn figure(width: i32, height: i32) -> Figure {
+        f: Figure = {id = mplot_new(width, height)}
+        ret f
+    }
+
+    // Shows every open figure, each in a window, and waits for them all to close.
+    fn show() {
+        ids: i32[] = []
+        id: i32 = mplot_next(0)
+        for (id > 0) {
+            ids = ids + [id]
+            id = mplot_next(id)
+        }
+        show_figures(ids)
+    }
+
+    // Why the last thing went wrong. It's also printed at the time.
+    fn error() -> str { ret mplot_error() }
+
+    // -- Making data --
+
+    // n numbers, evenly spaced from first to last.
+    fn linspace(first: f64, last: f64, n: i32) -> f64[] {
+        out: f64[] = list(n)
+        if (n == 1) { out[0] = first }
+        i: i32 = 0
+        for (i < n && n > 1) {
+            out[i] = first + (last - first) * i / (n - 1)
+            i = i + 1
+        }
+        ret out
+    }
+
+    // n random numbers from a normal distribution. seed() makes them repeat.
+    fn randn(n: i32) -> f64[] {
+        out: f64[] = list(n)
+        i: i32 = 0
+        for (i < n) {
+            out[i] = rand_normal()
+            i = i + 1
+        }
+        ret out
+    }
+
+    // Calls a function of x and y, by name, for every point of a grid, a row at a time.
+    fn evaluate(x: f64[], y: f64[], function: str) -> f64[] {
+        out: f64[] = list(len(x) * len(y))
+        i: i32 = 0
+        for (b: f64 in y) {
+            for (a: f64 in x) {
+                out[i] = call(function, [a, b])
+                i = i + 1
+            }
+        }
+        ret out
+    }
+
+    // The same for a volume and a function of x, y and z.
+    fn evaluate3(x: f64[], y: f64[], z: f64[], function: str) -> f64[] {
+        out: f64[] = list(len(x) * len(y) * len(z))
+        i: i32 = 0
+        for (c: f64 in z) {
+            for (b: f64 in y) {
+                for (a: f64 in x) {
+                    out[i] = call(function, [a, b, c])
+                    i = i + 1
+                }
+            }
+        }
+        ret out
+    }
+
+    // Adds two arrays element by element, as + joins them. The other operators already work that way.
+    fn add(a: f64[], b: f64[]) -> f64[] { ret a - b * -1 }
+
+    fn apply(name: str, x) {
+        if (type(x) != "list") {
+            one: f64[] = [0]
+            mplot_math(name, [x], one)
+            ret one[0]
+        }
+        out: f64[] = list(len(x))
+        mplot_math(name, x, out)
+        ret out
+    }
+
+    // These take a number or an array.
+    fn exp(x) { ret apply("exp", x) }
+    fn log(x) { ret apply("log", x) }
+    fn log10(x) { ret apply("log10", x) }
+    fn sqrt(x) { ret apply("sqrt", x) }
+    fn abs(x) { ret apply("abs", x) }
+    fn sin(x) { ret apply("sin", x) }
+    fn cos(x) { ret apply("cos", x) }
+    fn tan(x) { ret apply("tan", x) }
+    fn tanh(x) { ret apply("tanh", x) }
+}

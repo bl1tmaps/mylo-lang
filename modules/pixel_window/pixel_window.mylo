@@ -63,9 +63,12 @@ mod PW {
     cfn pw_process_events_id(win: i32) -> bool
     cfn pw_update_window_id(win: i32, buffer: u8[])
     cfn pw_destroy_window_id(win: i32)
+    cfn pw_update_window_from(win: i32, pixels: i64)
+    cfn pw_fit_percent(width: i32, height: i32) -> i32
 
     cfn pw_get_mouse_x_id(win: i32) -> f32
     cfn pw_get_mouse_y_id(win: i32) -> f32
+    cfn pw_get_mouse_wheel_id(win: i32) -> f32
     cfn pw_is_mouse_down_id(win: i32, button: i32) -> bool
     cfn pw_is_mouse_pressed_id(win: i32, button: i32) -> bool
     cfn pw_is_key_down_id(win: i32, key: i32) -> bool
@@ -203,6 +206,11 @@ mod PW {
 
     fn get_mouse_y(win: i32) -> f32 {
         ret pw_get_mouse_y_id(win)
+    }
+
+    // Notches turned since the last process_events(), above 0 when away from you.
+    fn get_mouse_wheel(win: i32) -> f32 {
+        ret pw_get_mouse_wheel_id(win)
     }
 
     fn is_mouse_down(win: i32, button: i32) -> bool {

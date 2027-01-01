@@ -1,0 +1,24 @@
+import native "../plot.mylo"
+
+// Shaded areas, bands and error bars.
+f: Plot::Figure = Plot::figure(1000, 450)
+x: f64[] = Plot::linspace(0, 12, 200)
+mid: f64[] = Plot::add(Plot::sin(x) * 2, x)
+
+f.subplot(1, 2, 1)
+f.fill_between(x, mid - 1.5, mid + 1.5, "")
+f.alpha(0.3)
+f.label("95% range")
+f.plot(x, mid, "b-")
+f.label("model")
+t: f64[] = Plot::linspace(1, 11, 11)
+f.errorbar(t, Plot::add(Plot::sin(t) * 2, t) + 0.3, [0.8, 1, 0.6, 0.9, 1.1, 0.7, 0.8, 1, 0.5, 0.9, 1.2], "ko")
+f.label("measured")
+f.title("Band and error bars")
+
+f.subplot(1, 2, 2)
+f.area(x, Plot::exp((x - 4) * (x - 4) * -0.3) * 3, "")
+f.area(x, Plot::exp((x - 7) * (x - 7) * -0.2) * 2, "")
+f.legend(["first", "second"])
+f.title("Areas")
+f.show()
