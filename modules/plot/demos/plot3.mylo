@@ -1,0 +1,19 @@
+import native "../plot.mylo"
+
+// Lines and points in 3D. Drag to turn it, and drag with the right button to zoom.
+seed(2)
+t: f64[] = Plot::linspace(0, 40, 800)
+f: Plot::Figure = Plot::figure(1000, 500)
+f.subplot(1, 2, 1)
+f.plot3(Plot::sin(t), Plot::cos(t), t, "b-")
+f.title("A helix")
+f.zlabel("Height")
+
+x: f64[] = Plot::randn(400)
+y: f64[] = Plot::randn(400)
+z: f64[] = Plot::randn(400)
+f.subplot(1, 2, 2)
+f.bubble3(x, y, z, Plot::add(Plot::add(x * x, y * y), z * z))
+f.colormap("turbo")
+f.title("A cloud, by distance")
+f.show()

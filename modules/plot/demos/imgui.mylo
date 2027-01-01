@@ -1,0 +1,19 @@
+import native "../plot_imgui.mylo"
+
+// Several figures in one Dear ImGui window, with a tab for each.
+fn bowl(x: f64, y: f64) -> f64 { ret x * x - y * y }
+x: f64[] = Plot::linspace(-2, 2, 31)
+
+a: Plot::Figure = Plot::figure(800, 600)
+a.name("Waves")
+a.plot(x, Plot::sin(x * 4), "-o")
+a.title("Waves")
+a.grid(true)
+
+b: Plot::Figure = Plot::figure(800, 600)
+b.name("Saddle")
+b.surf(x, x, Plot::evaluate(x, x, "bowl"))
+b.colorbar("")
+b.title("Saddle")
+
+PlotUI::show()

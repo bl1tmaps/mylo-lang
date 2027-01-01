@@ -68,6 +68,8 @@ add_module() {
 }
 add_module raylib raylib_binding yes
 add_module pixel_window pixel_window yes
+add_module plot plot yes
+add_module plot plot_imgui yes
 # GTK is only installed on the Linux runner.
 if [[ "$platform" == linux-* ]]; then gtk_required=yes; else gtk_required=no; fi
 add_module gtk gtk_bridge "$gtk_required"
@@ -111,8 +113,12 @@ EOF
     printf '%s\n' \
         'import native "modules/raylib/raylib_binding.mylo"' \
         'import native "modules/pixel_window/pixel_window.mylo"' \
+        'import native "modules/plot/plot_imgui.mylo"' \
+        'f: Plot::Figure = Plot::figure(200, 150)' \
+        'f.plot([1, 2, 3], [2, 1, 3], "")' \
+        'PlotUI::show()' \
         'print("modules loaded")' > modules_smoke.mylo
-    output=$(./mylo$ext modules_smoke.mylo)
+    output=$(MYLO_PLOT_HEADLESS=1 ./mylo$ext modules_smoke.mylo)
     rm modules_smoke.mylo
     echo "$output"
     if [[ "$output" != "modules loaded" ]]; then

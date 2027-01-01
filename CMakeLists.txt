@@ -138,6 +138,13 @@ if(MODULES)
     target_link_libraries(mylo pixel_window)
   endif()
 
+  # PLOT Module. Its windows are PixelWindow's.
+  if(IS_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/modules/plot")
+    message(STATUS "Configuring module: Plot")
+    add_subdirectory(modules/plot)
+    target_link_libraries(mylo mylo_plot)
+  endif()
+
   # MyloEdit: the IDE's script editor on its own. It shares the IDE's editor sources, and uses
   # the raylib that the raylib module fetched, so it builds even with MYLO_BUILD_IDE off.
   if(TARGET raylib)

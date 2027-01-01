@@ -1,0 +1,23 @@
+import native "../plot.mylo"
+
+// An RGB picture, made here. To show a file, load it with PW::load_image_rgb().
+rows: i32 = 120
+cols: i32 = 180
+rgb: u8[] = list(rows * cols * 3)
+y: i32 = 0
+for (y < rows) {
+    x: i32 = 0
+    for (x < cols) {
+        at: i32 = (y * cols + x) * 3
+        d: f64 = distance(x, y, 120, 50)
+        rgb[at] = clamp(255 - d * 1.5, 30, 255)
+        rgb[at + 1] = clamp(200 - d * 1.6 + y * 0.3, 20, 255)
+        rgb[at + 2] = clamp(60 + y * 1.2, 0, 255)
+        x = x + 1
+    }
+    y = y + 1
+}
+f: Plot::Figure = Plot::figure(800, 560)
+f.imshow(rgb, rows, cols)
+f.title("A picture, pixel by pixel")
+f.show()

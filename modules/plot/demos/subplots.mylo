@@ -1,0 +1,29 @@
+import native "../plot.mylo"
+
+// Plots side by side, one of them wider, in the dark theme.
+seed(3)
+f: Plot::Figure = Plot::figure(900, 650)
+f.dark(true)
+f.suptitle("A night of data")
+x: f64[] = Plot::linspace(0, 100, 400)
+
+f.subplot_span(2, 3, 1, 3)
+f.plot(x, Plot::add(Plot::sin(x * 0.3), Plot::randn(400) * 0.15), "c-")
+f.line_width(1)
+f.title("Signal")
+f.xlabel("Time (s)")
+f.grid(true)
+
+f.subplot(2, 3, 4)
+f.hist(Plot::randn(800), [])
+f.title("Noise")
+
+f.subplot(2, 3, 5)
+f.scatter(Plot::randn(100), Plot::randn(100), ".")
+f.marker_size(9)
+f.title("Pairs")
+
+f.subplot(2, 3, 6)
+f.bar([], [3, 5, 2, 6])
+f.title("Counts")
+f.show()

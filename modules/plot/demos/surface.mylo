@@ -1,0 +1,50 @@
+import native "../plot.mylo"
+
+// Surfaces: with mesh lines, smooth and lit, as a wire mesh, and folded into a doughnut.
+fn ripple(x: f64, y: f64) -> f64 {
+    r: f64 = sqrt(x * x + y * y) + 0.001
+    ret sin(r) / r
+}
+x: f64[] = Plot::linspace(-10, 10, 41)
+z: f64[] = Plot::evaluate(x, x, "ripple")
+
+f: Plot::Figure = Plot::figure(1050, 850)
+f.subplot(2, 2, 1)
+f.surf(x, x, z)
+f.title("surf")
+
+f.subplot(2, 2, 2)
+fine: f64[] = Plot::linspace(-10, 10, 121)
+f.surf(fine, fine, Plot::evaluate(fine, fine, "ripple"))
+f.shading("interp")
+f.lighting(true)
+f.colormap("coolwarm")
+f.title("Smooth and lit")
+
+f.subplot(2, 2, 3)
+f.mesh(x, x, z)
+f.colormap("jet")
+f.title("mesh")
+
+// The angle around the tube for each row, and around the ring for each column.
+n: i32 = 48
+tx: f64[] = list(n * n)
+ty: f64[] = list(n * n)
+tz: f64[] = list(n * n)
+i: i32 = 0
+for (i < n * n) {
+    u: f64 = (i % n) * 6.2831853 / (n - 1)
+    v: f64 = floor(i / n) * 6.2831853 / (n - 1)
+    tx[i] = (3 + cos(v)) * cos(u)
+    ty[i] = (3 + cos(v)) * sin(u)
+    tz[i] = sin(v)
+    i = i + 1
+}
+f.subplot(2, 2, 4)
+f.surface(tx, ty, tz, n, n)
+f.shading("interp")
+f.lighting(true)
+f.color("orange")
+f.axis_equal()
+f.title("A doughnut")
+f.show()

@@ -1,0 +1,29 @@
+import native "../plot.mylo"
+
+// Bars: named, grouped, stacked and sideways.
+f: Plot::Figure = Plot::figure(1000, 750)
+quarters: str[] = ["Q1", "Q2", "Q3", "Q4"]
+// A row for each quarter, a column for each product.
+sales: f64[] = [12, 18, 7,  15, 14, 9,  19, 11, 12,  23, 16, 10]
+
+f.subplot(2, 2, 1)
+f.bar(["Apples", "Pears", "Plums", "Figs"], [34, 21, 15, 28])
+f.title("Bars")
+f.ylabel("Boxes")
+
+f.subplot(2, 2, 2)
+f.bar_grouped(quarters, sales, 3)
+f.legend(["North", "South", "West"])
+f.title("Grouped")
+
+f.subplot(2, 2, 3)
+f.bar_stacked(quarters, sales, 3)
+f.legend(["North", "South", "West"])
+f.title("Stacked")
+f.ylabel("Sales")
+
+f.subplot(2, 2, 4)
+f.barh([], [5, -3, 8, 2, -6])
+f.color("teal")
+f.title("Sideways")
+f.show()

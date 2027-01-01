@@ -1,0 +1,35 @@
+// Shows figures in a Dear ImGui window, with a toolbar and a tab for each, instead of PixelWindow's
+// plain ones.
+//
+//     import native "plot_imgui.mylo"
+//
+//     f: Plot::Figure = Plot::figure(800, 600)
+//     f.plot([1, 2, 3], [4, 1, 5], "")
+//     PlotUI::show()
+
+import native "plot.mylo"
+
+mod PlotUI {
+    cfn mplot_imgui_show(api: i64, only: i32) -> i32
+
+    fn show_id(id: i32) {
+        // Without a display, as in tests, the figures are only drawn.
+        headless: bool = false
+        fig: i32 = id
+        if (fig == 0) { fig = Plot::mplot_next(0) }
+        for (fig > 0) {
+            if (Plot::mplot_headless(fig) == 1) { headless = true }
+            fig = Plot::mplot_next(fig)
+            if (id != 0) { fig = 0 }
+        }
+        if (headless == false) {
+            if (mplot_imgui_show(Plot::mplot_api(), id) == 0) { print("[Plot] can't open a window; save() still works") }
+        }
+    }
+
+    // Shows every open figure, and waits for the window to close.
+    fn show() { show_id(0) }
+
+    // Shows one figure, and waits for the window to close.
+    fn show_figure(f: Plot::Figure) { show_id(f.id) }
+}

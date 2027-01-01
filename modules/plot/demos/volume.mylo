@@ -1,0 +1,26 @@
+import native "../plot.mylo"
+
+// A volume of values, seen through like a scan: as fog, and as the brightest value behind each pixel.
+fn blobs(x: f64, y: f64, z: f64) -> f64 {
+    a: f64 = Plot::exp(0 - ((x - 0.4) * (x - 0.4) + y * y + z * z) * 6)
+    b: f64 = Plot::exp(0 - ((x + 0.5) * (x + 0.5) + (y - 0.3) * (y - 0.3) + (z + 0.3) * (z + 0.3)) * 10)
+    ring: f64 = sqrt(x * x + y * y) - 0.8
+    c: f64 = Plot::exp(0 - (ring * ring + z * z) * 60)
+    ret a + b * 0.8 + c * 0.6
+}
+p: f64[] = Plot::linspace(-1, 1, 40)
+v: f64[] = Plot::evaluate3(p, p, p, "blobs")
+
+f: Plot::Figure = Plot::figure(1050, 500)
+f.subplot(1, 2, 1)
+f.volshow(v, [40, 40, 40])
+f.threshold(0.08)
+f.colormap("turbo")
+f.colorbar("")
+f.title("Fog")
+f.subplot(1, 2, 2)
+f.volshow(v, [40, 40, 40])
+f.brightest(true)
+f.colormap("inferno")
+f.title("Brightest value")
+f.show()
