@@ -312,6 +312,12 @@ void print_help() {
     printf("    ./mylo --repl\n\n");
 
     SET_COLOUR(FG_GRAY, BG_DEFAULT);
+    printf("  Build a bytecoded binary:\n");
+    SET_COLOUR(FG_DEFAULT, BG_DEFAULT);
+    printf("    ./mylo --bundle my_app.mylo\n\n");
+
+
+    SET_COLOUR(FG_GRAY, BG_DEFAULT);
     printf("  Build a native application (with or without inline C Code):\n");
     SET_COLOUR(FG_DEFAULT, BG_DEFAULT);
     printf("    ./mylo --build my_file.mylo                               "); SET_COLOUR(FG_GRAY, BG_DEFAULT); printf("<-- Produced out.c \n "); SET_COLOUR(FG_DEFAULT, BG_DEFAULT);
@@ -338,7 +344,7 @@ void print_help() {
     printf(" ```\n\n");
     // Reset at end just in case
     SET_COLOUR(FG_GRAY, BG_DEFAULT);
-    printf(" More examples, documentation and guides at "); SET_COLOUR(FG_CYAN, BG_DEFAULT); printf("https://github.com/blitmaps/mylo-lang/tree/main/docs\n");
+    printf(" More examples, documentation and guides at "); SET_COLOUR(FG_CYAN, BG_DEFAULT); printf("https://github.com/bl1tmaps/mylo-lang/tree/main/docs\n");
     SET_COLOUR(FG_DEFAULT, BG_DEFAULT);
 
 }
