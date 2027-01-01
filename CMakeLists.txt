@@ -137,6 +137,50 @@ if(MODULES)
     add_subdirectory(modules/pixel_window)
     target_link_libraries(mylo pixel_window)
   endif()
+
+  # MyloEdit: the IDE's script editor on its own. It shares the IDE's editor sources, and uses
+  # the raylib that the raylib module fetched, so it builds even with MYLO_BUILD_IDE off.
+  if(TARGET raylib)
+    message(STATUS "Configuring tool: MyloEdit")
+    find_package(Threads REQUIRED)
+    add_executable(myloedit tools/myloedit.cpp
+            ide/src/TextEditor.cpp
+            ide/src/mylo_lsp.cpp
+            ide/src/imgui_impl_raylib.cpp
+            ide/third_party/imgui/imgui.cpp
+            ide/third_party/imgui/imgui_draw.cpp
+            ide/third_party/imgui/imgui_tables.cpp
+            ide/third_party/imgui/imgui_widgets.cpp
+            src/compiler.c src/vm.c
+            src/utils.c
+            src/mylolib.c
+            src/debug_adapter.c
+            src/vm_options.c
+    )
+    # C++17, as the IDE builds the same sources.
+    set_target_properties(myloedit PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+    target_include_directories(myloedit PRIVATE ide/src ide/third_party/imgui src)
+    mylo_use_git_version(myloedit)
+    target_link_libraries(myloedit PRIVATE raylib Threads::Threads ${CMAKE_DL_LIBS})
+    if(WIN32)
+      target_link_libraries(myloedit PRIVATE ws2_32)
+      # A windowed program, so starting it doesn't open a console as well.
+      set_target_properties(myloedit PROPERTIES WIN32_EXECUTABLE ON)
+      if(MSVC)
+        target_link_options(myloedit PRIVATE /ENTRY:mainCRTStartup)
+      endif()
+    else()
+      target_link_libraries(myloedit PRIVATE m)
+    endif()
+    if(APPLE)
+      target_link_libraries(myloedit PRIVATE "-framework Cocoa" "-framework IOKit" "-framework CoreVideo")
+    endif()
+
+    # The fonts go beside the executable, where it looks first.
+    add_custom_command(TARGET myloedit POST_BUILD
+      COMMAND ${CMAKE_COMMAND} -E copy_directory
+          "${CMAKE_CURRENT_SOURCE_DIR}/ide/assets/fonts" "$<TARGET_FILE_DIR:myloedit>/assets/fonts")
+  endif()
 else()
   message(STATUS "Skipping modules. Pass -DMODULES=ON to build them.")
 endif()

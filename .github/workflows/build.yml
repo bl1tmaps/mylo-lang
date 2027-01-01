@@ -1,5 +1,5 @@
-# Builds Mylo (mylo, mylo-lsp, mylo-vsproject, Mylo IDE and the native modules) for Windows,
-# macOS and Linux, runs the tests, and zips each build.
+# Builds Mylo (mylo, mylo-lsp, mylo-vsproject, Mylo IDE, MyloEdit and the native modules) for
+# Windows, macOS and Linux, runs the tests, and zips each build.
 #
 #   Pull request    -> build and test on every platform.
 #   Merge to main   -> the same, and the zips are kept as artifacts on the workflow run.

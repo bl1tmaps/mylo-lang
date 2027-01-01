@@ -107,6 +107,17 @@ bytecode, and a panel for the VM settings.
 It runs each script in its own `mylo` process, so a crashing script can't take the editor down.
 See [docs/ide.md](docs/ide.md).
 
+### MyloEdit
+
+`myloedit` is the IDE's script editor on its own, with completions and error markers but no
+debugger. It's built along with the modules (`-DMODULES=ON`).
+
+```bash
+> ./myloedit my_program.mylo
+```
+
+Files that don't exist yet are created when saved, and files dropped onto the window open in new tabs.
+
 ## VM settings (mylovm.conf)
 
 Limits such as the stack size and the number of strings can be raised per project, much like the
@@ -142,7 +153,7 @@ Every pull request is built and tested on Windows, macOS and Linux by
 [.github/workflows/build.yml](.github/workflows/build.yml). Merges to `main` keep the zipped builds
 as workflow artifacts, and publishing a GitHub release attaches them to it.
 
-### Using CMake to build all modules
+### Using CMake to build all modules (and MyloEdit)
 ```bash
 cmake -B build -DCMAKE_BUILD_TYPE=Release -DMODULES=ON
 cd build

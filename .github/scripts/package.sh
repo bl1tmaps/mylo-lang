@@ -30,7 +30,7 @@ zip_name="Mylo-$version-$platform.zip"
 rm -rf dist
 mkdir -p "$package"
 
-for tool in mylo mylo-lsp mylo-vsproject; do
+for tool in mylo mylo-lsp mylo-vsproject myloedit; do
     cp "$bin_dir/$tool$ext" "$package/"
 done
 cp "$ide_dir/mylo-ide$ext" "$package/"
@@ -105,6 +105,7 @@ EOF
         exit 1
     fi
     ./mylo-ide$ext --version
+    ./myloedit$ext --version
 
     # Load the packaged native modules (no window is opened).
     printf '%s\n' \
